@@ -1,0 +1,15 @@
+# Python 编译产物
+__pycache__/
+*.py[cod]
+
+# 虚拟环境
+.venv/
+venv/
+
+# 编辑器与 IDE 配置
+.vscode/
+.idea/
+
+# 系统生成文件
+Thumbs.db
+desktop.ini
