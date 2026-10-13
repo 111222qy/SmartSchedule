@@ -1,2 +1,6 @@
 # Local proof screenshot
 repository-created.png
+
+# Python cache
+_pycache_/
+*.py[cpd]
