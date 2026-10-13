@@ -57,7 +57,7 @@ class Scheduler:
     def schedule(self):
         """贪心排课，返回课时未排满的课程列表。"""
         grid = build_time_grid()
-        ordered = sorted(self.courses, key=lambda c: (c.students, c.hours), reverse=True)
+        ordered = sorted(self.courses, key=lambda c: c.students, reverse=True)
         rooms = sorted(self.classrooms, key=lambda r: r.capacity)
         unscheduled = []
 
@@ -84,14 +84,6 @@ class Scheduler:
         rooms = {record["classroom"].name for record in self.assignments}
         return len(self.assignments), len(rooms)
 
-    def teacher_load(self):
-        """统计每位教师已排的课时数，便于检查工作量是否均衡。"""
-        load = {}
-        for record in self.assignments:
-            teacher = record["course"].teacher
-            load[teacher] = load.get(teacher, 0) + 1
-        return load
-
     def render(self):
         """把排课结果渲染成一张对齐的文本课表。
 
@@ -109,8 +101,7 @@ class Scheduler:
         for key in cells:
             cells[key].sort()
 
-        cells_list = [text for group in cells.values() for text in group]
-        col = max([18] + [display_width(text) + 3 for text in cells_list])
+        col = 18
         header = " " * 7 + "".join(pad("第%d节" % p, col) for p in periods)
         lines = ["课程表", "=" * display_width(header), header]
 
