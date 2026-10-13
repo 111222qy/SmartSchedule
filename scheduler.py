@@ -83,6 +83,13 @@ class Scheduler:
         """返回已排课时数与实际占用的教室数量。"""
         rooms = {record["classroom"].name for record in self.assignments}
         return len(self.assignments), len(rooms)
+    def teacher_load(self):
+        """统计每位教师已排的课时数，便于检查工作量是否均衡。"""
+        load = {}
+        for record in self.assignments:
+            teacher = record["course"].teacher
+            load[teacher] = load.get(teacher, 0) + 1
+        return load
 
     def render(self):
         """把排课结果渲染成一张对齐的文本课表。
