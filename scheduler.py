@@ -109,7 +109,8 @@ class Scheduler:
         for key in cells:
             cells[key].sort()
 
-        col = 18
+        cells_list = [text for group in cells.values() for text in group]
+        col = max([18] + [display_width(text) + 3 for text in cells_list])
         header = " " * 7 + "".join(pad("第%d节" % p, col) for p in periods)
         lines = ["课程表", "=" * display_width(header), header]
 
