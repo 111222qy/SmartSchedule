@@ -62,3 +62,15 @@ class SmartSchedule:
             self._courses,
             key=lambda course: (course.weekday, course.start_period),
         )
+
+    def search_courses(self, keyword: str) -> list[Course]:
+        """Search course names and rooms without case sensitivity."""
+        query = keyword.strip().casefold()
+        if not query:
+            return []
+
+        return [
+            course
+            for course in self.all_courses()
+            if query in course.name.casefold() or query in course.room.casefold()
+        ]
