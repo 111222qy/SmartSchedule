@@ -3,6 +3,10 @@
 from dataclasses import dataclass
 
 
+class ScheduleConflictError(ValueError):
+    """Raised when a course overlaps an existing course."""
+
+
 @dataclass(frozen=True)
 class Course:
     """A course arranged in one continuous range of class periods."""
@@ -27,7 +31,23 @@ class SmartSchedule:
         self._courses: list[Course] = []
 
     def add_course(self, course: Course) -> None:
+        conflicts = self.find_conflicts(course)
+        if conflicts:
+            names = ", ".join(item.name for item in conflicts)
+            raise ScheduleConflictError(
+                f"{course.name} conflicts with existing course(s): {names}"
+            )
         self._courses.append(course)
+
+    def find_conflicts(self, course: Course) -> list[Course]:
+        """Return courses on the same day with overlapping periods."""
+        return [
+            existing
+            for existing in self._courses
+            if existing.weekday == course.weekday
+            and course.start_period <= existing.end_period
+            and existing.start_period <= course.end_period
+        ]
 
     def courses_for_day(self, weekday: int) -> list[Course]:
         return [course for course in self._courses if course.weekday == weekday]
