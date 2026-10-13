@@ -50,4 +50,15 @@ class SmartSchedule:
         ]
 
     def courses_for_day(self, weekday: int) -> list[Course]:
-        return [course for course in self._courses if course.weekday == weekday]
+        """Return one day's courses ordered by their starting period."""
+        courses = [
+            course for course in self._courses if course.weekday == weekday
+        ]
+        return sorted(courses, key=lambda course: course.start_period)
+
+    def all_courses(self) -> list[Course]:
+        """Return the full timetable ordered by weekday and starting period."""
+        return sorted(
+            self._courses,
+            key=lambda course: (course.weekday, course.start_period),
+        )
