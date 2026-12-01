@@ -44,6 +44,9 @@ public:
     // 把排课结果渲染成一张对齐的文本课表。
     std::string render() const;
 
+    // 排课结果，供界面层读取。
+    const std::vector<Assignment>& assignments() const { return assignments_; }
+
     // 计算字符串在终端里的显示宽度：中文按 2 列算。
     static int display_width(const std::string& text);
 
