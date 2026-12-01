@@ -19,3 +19,10 @@ out/
 # 系统生成文件
 Thumbs.db
 desktop.ini
+
+# 课表数据（首次运行自动生成示例数据）
+timetable.txt
+
+# 调试/截图临时脚本
+_shot.py
+_*.png
