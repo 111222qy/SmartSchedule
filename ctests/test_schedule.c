@@ -90,11 +90,49 @@ static void test_search_by_name_or_room(void) {
     assert(schedule_search_courses(&schedule, "missing", results, 4) == 0);
 }
 
+static void test_remove_course(void) {
+    smart_schedule schedule;
+    schedule_init(&schedule);
+
+    course software = make_course("Software Engineering", 1, 1, 2, "B-205");
+    course data = make_course("Data Structures", 1, 3, 4, "A-301");
+    course networks = make_course("Computer Networks", 3, 5, 6, "C-402");
+    assert(schedule_add_course(&schedule, &software) == SCHEDULE_OK);
+    assert(schedule_add_course(&schedule, &data) == SCHEDULE_OK);
+    assert(schedule_add_course(&schedule, &networks) == SCHEDULE_OK);
+    assert(schedule.count == 3);
+
+    /* A successful removal keeps the array compact. */
+    assert(schedule_remove_course(&schedule, "data structures") == SCHEDULE_OK);
+    assert(schedule.count == 2);
+    assert(strcmp(schedule.courses[0].name, "Software Engineering") == 0);
+    assert(strcmp(schedule.courses[1].name, "Computer Networks") == 0);
+
+    /* The remaining courses keep their weekday and period ordering. */
+    course results[4];
+    size_t count = schedule_search_courses(&schedule, "networks", results, 4);
+    assert(count == 1);
+    assert(results[0].weekday == 3);
+
+    /* Removing twice, empty names and null pointers take the error paths. */
+    assert(schedule_remove_course(&schedule, "Data Structures") == SCHEDULE_NOT_FOUND);
+    assert(schedule_remove_course(&schedule, "") == SCHEDULE_INVALID_ARGUMENT);
+    assert(schedule_remove_course(&schedule, NULL) == SCHEDULE_INVALID_ARGUMENT);
+    assert(schedule_remove_course(NULL, "Data Structures") == SCHEDULE_INVALID_ARGUMENT);
+
+    /* Drain the schedule, then removing again still reports not found. */
+    assert(schedule_remove_course(&schedule, "Software Engineering") == SCHEDULE_OK);
+    assert(schedule_remove_course(&schedule, "Computer Networks") == SCHEDULE_OK);
+    assert(schedule.count == 0);
+    assert(schedule_remove_course(&schedule, "Software Engineering") == SCHEDULE_NOT_FOUND);
+}
+
 int main(void) {
     test_course_validation();
     test_add_and_conflict_detection();
     test_daily_courses_are_sorted();
     test_search_by_name_or_room();
+    test_remove_course();
     puts("all SmartSchedule C tests passed");
     return 0;
 }

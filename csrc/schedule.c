@@ -46,6 +46,21 @@ static bool contains_case_insensitive(const char *text, const char *keyword) {
     return false;
 }
 
+static bool equals_case_insensitive(const char *left, const char *right) {
+    if (left == NULL || right == NULL) {
+        return false;
+    }
+
+    while (*left != '\0' && *right != '\0') {
+        if (tolower((unsigned char)*left) != tolower((unsigned char)*right)) {
+            return false;
+        }
+        ++left;
+        ++right;
+    }
+    return *left == *right;
+}
+
 static void sort_by_weekday_and_period(course *courses, size_t count) {
     for (size_t index = 1; index < count; ++index) {
         course current = courses[index];
@@ -127,6 +142,35 @@ schedule_status schedule_add_course(smart_schedule *schedule, const course *item
     return SCHEDULE_OK;
 }
 
+schedule_status schedule_remove_course(smart_schedule *schedule, const char *name) {
+    if (schedule == NULL || name == NULL || name[0] == '\0') {
+        return SCHEDULE_INVALID_ARGUMENT;
+    }
+
+    for (size_t index = 0; index < schedule->count; ++index) {
+        if (!equals_case_insensitive(schedule->courses[index].name, name)) {
+            continue;
+        }
+        /*
+         * Shift the remaining courses one slot forward so the array stays
+         * compact. memmove is used because the two ranges overlap.
+         */
+        size_t tail = schedule->count - index - 1;
+        if (tail > 0) {
+            memmove(
+                &schedule->courses[index],
+                &schedule->courses[index + 1],
+                tail * sizeof(course)
+            );
+        }
+        --schedule->count;
+        memset(&schedule->courses[schedule->count], 0, sizeof(course));
+        return SCHEDULE_OK;
+    }
+
+    return SCHEDULE_NOT_FOUND;
+}
+
 size_t schedule_courses_for_day(
     const smart_schedule *schedule,
     int weekday,
@@ -183,6 +227,8 @@ const char *schedule_status_message(schedule_status status) {
             return "course time conflict";
         case SCHEDULE_FULL:
             return "schedule capacity reached";
+        case SCHEDULE_NOT_FOUND:
+            return "course not found";
         default:
             return "unknown schedule status";
     }
