@@ -12,7 +12,8 @@ typedef enum {
     SCHEDULE_OK = 0,
     SCHEDULE_INVALID_ARGUMENT = 1,
     SCHEDULE_CONFLICT = 2,
-    SCHEDULE_FULL = 3
+    SCHEDULE_FULL = 3,
+    SCHEDULE_NOT_FOUND = 4
 } schedule_status;
 
 typedef struct {
@@ -41,6 +42,13 @@ schedule_status course_init(
 
 bool schedule_has_conflict(const smart_schedule *schedule, const course *candidate);
 schedule_status schedule_add_course(smart_schedule *schedule, const course *item);
+
+/*
+ * Remove one course by name. The comparison is case-insensitive and the
+ * first match is removed. Returns SCHEDULE_OK on success, or
+ * SCHEDULE_NOT_FOUND when no course carries that name.
+ */
+schedule_status schedule_remove_course(smart_schedule *schedule, const char *name);
 
 size_t schedule_courses_for_day(
     const smart_schedule *schedule,
