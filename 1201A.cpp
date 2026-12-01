@@ -10,4 +10,6 @@ int main()
 
     cout <<"hello sztu"<<endl;
 
+    cout<<"hello 261201"<<endl;
+
 }
