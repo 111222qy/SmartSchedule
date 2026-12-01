@@ -49,6 +49,13 @@ size_t schedule_courses_for_day(
     size_t output_capacity
 );
 
+size_t schedule_search_courses(
+    const smart_schedule *schedule,
+    const char *keyword,
+    course *output,
+    size_t output_capacity
+);
+
 const char *schedule_status_message(schedule_status status);
 
 #endif
