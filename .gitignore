@@ -3,4 +3,10 @@ repository-created.png
 
 # Python cache
 _pycache_/
+__pycache__/
 *.py[cpd]
+
+# Local experiment artifacts and C build outputs
+Experiment4_PiModule/
+tmp/
+cbuild/
