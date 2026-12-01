@@ -66,10 +66,35 @@ static void test_daily_courses_are_sorted(void) {
     assert(strcmp(results[1].name, "Afternoon") == 0);
 }
 
+static void test_search_by_name_or_room(void) {
+    smart_schedule schedule;
+    schedule_init(&schedule);
+
+    course software = make_course("Software Engineering", 1, 1, 2, "B-205");
+    course data = make_course("Data Structures", 2, 3, 4, "LAB-A");
+    course networks = make_course("Computer Networks", 3, 5, 6, "C-402");
+    assert(schedule_add_course(&schedule, &software) == SCHEDULE_OK);
+    assert(schedule_add_course(&schedule, &data) == SCHEDULE_OK);
+    assert(schedule_add_course(&schedule, &networks) == SCHEDULE_OK);
+
+    course results[4];
+    size_t count = schedule_search_courses(&schedule, "engineering", results, 4);
+    assert(count == 1);
+    assert(strcmp(results[0].name, "Software Engineering") == 0);
+
+    count = schedule_search_courses(&schedule, "lab-a", results, 4);
+    assert(count == 1);
+    assert(strcmp(results[0].name, "Data Structures") == 0);
+
+    assert(schedule_search_courses(&schedule, "", results, 4) == 0);
+    assert(schedule_search_courses(&schedule, "missing", results, 4) == 0);
+}
+
 int main(void) {
     test_course_validation();
     test_add_and_conflict_detection();
     test_daily_courses_are_sorted();
+    test_search_by_name_or_room();
     puts("all SmartSchedule C tests passed");
     return 0;
 }

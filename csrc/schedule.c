@@ -1,5 +1,6 @@
 #include "schedule.h"
 
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -16,6 +17,48 @@ static void sort_by_start_period(course *courses, size_t count) {
 
         while (position > 0
             && courses[position - 1].start_period > current.start_period) {
+            courses[position] = courses[position - 1];
+            --position;
+        }
+        courses[position] = current;
+    }
+}
+
+static bool contains_case_insensitive(const char *text, const char *keyword) {
+    if (text == NULL || keyword == NULL || keyword[0] == '\0') {
+        return false;
+    }
+
+    for (const char *start = text; *start != '\0'; ++start) {
+        const char *text_cursor = start;
+        const char *keyword_cursor = keyword;
+
+        while (*text_cursor != '\0' && *keyword_cursor != '\0'
+            && tolower((unsigned char)*text_cursor)
+                == tolower((unsigned char)*keyword_cursor)) {
+            ++text_cursor;
+            ++keyword_cursor;
+        }
+        if (*keyword_cursor == '\0') {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void sort_by_weekday_and_period(course *courses, size_t count) {
+    for (size_t index = 1; index < count; ++index) {
+        course current = courses[index];
+        size_t position = index;
+
+        while (position > 0) {
+            const course *previous = &courses[position - 1];
+            bool should_move = previous->weekday > current.weekday
+                || (previous->weekday == current.weekday
+                    && previous->start_period > current.start_period);
+            if (!should_move) {
+                break;
+            }
             courses[position] = courses[position - 1];
             --position;
         }
@@ -103,6 +146,30 @@ size_t schedule_courses_for_day(
         }
     }
     sort_by_start_period(output, count);
+    return count;
+}
+
+size_t schedule_search_courses(
+    const smart_schedule *schedule,
+    const char *keyword,
+    course *output,
+    size_t output_capacity
+) {
+    if (schedule == NULL || keyword == NULL || output == NULL
+        || output_capacity == 0 || keyword[0] == '\0') {
+        return 0;
+    }
+
+    size_t count = 0;
+    for (size_t index = 0; index < schedule->count && count < output_capacity; ++index) {
+        const course *item = &schedule->courses[index];
+        if (contains_case_insensitive(item->name, keyword)
+            || contains_case_insensitive(item->room, keyword)) {
+            output[count] = *item;
+            ++count;
+        }
+    }
+    sort_by_weekday_and_period(output, count);
     return count;
 }
 

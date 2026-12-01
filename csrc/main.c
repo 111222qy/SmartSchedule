@@ -56,5 +56,25 @@ int main(void) {
             monday[index].room
         );
     }
+
+    course search_results[SCHEDULE_MAX_COURSES];
+    size_t search_count = schedule_search_courses(
+        &schedule,
+        "engineering",
+        search_results,
+        SCHEDULE_MAX_COURSES
+    );
+
+    puts("\nSearch results for 'engineering':");
+    for (size_t index = 0; index < search_count; ++index) {
+        printf(
+            "weekday %d, periods %d-%d, %s, %s\n",
+            search_results[index].weekday,
+            search_results[index].start_period,
+            search_results[index].end_period,
+            search_results[index].name,
+            search_results[index].room
+        );
+    }
     return 0;
 }
