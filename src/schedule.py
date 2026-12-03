@@ -1,0 +1,33 @@
+"""Core timetable models and operations."""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Course:
+    """A course arranged in one continuous range of class periods."""
+
+    name: str
+    weekday: int
+    start_period: int
+    end_period: int
+    room: str = ""
+
+    def __post_init__(self) -> None:
+        if not 1 <= self.weekday <= 7:
+            raise ValueError("weekday must be between 1 and 7")
+        if self.start_period < 1 or self.end_period < self.start_period:
+            raise ValueError("invalid class period range")
+
+
+class SmartSchedule:
+    """Store and query courses in a weekly timetable."""
+
+    def __init__(self) -> None:
+        self._courses: list[Course] = []
+
+    def add_course(self, course: Course) -> None:
+        self._courses.append(course)
+
+    def courses_for_day(self, weekday: int) -> list[Course]:
+        return [course for course in self._courses if course.weekday == weekday]

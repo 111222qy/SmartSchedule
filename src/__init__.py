@@ -1,0 +1,2 @@
+"""Smart schedule package."""
+
