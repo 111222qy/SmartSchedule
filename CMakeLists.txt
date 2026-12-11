@@ -30,8 +30,12 @@ target_include_directories(ss_domain PUBLIC "${PROJECT_SOURCE_DIR}")
 ss_warnings(ss_domain)
 
 # B supplies the agent implementation without changing the public port.
-add_library(ss_agent INTERFACE)
-target_link_libraries(ss_agent INTERFACE ss_domain)
+add_library(ss_agent STATIC
+    agent/candidate_generator.cpp
+    agent/plan_evaluator.cpp
+    agent/schedule_agent.cpp)
+target_link_libraries(ss_agent PUBLIC ss_domain)
+ss_warnings(ss_agent)
 add_library(ss_application STATIC application/baseline_preview.cpp)
 target_link_libraries(ss_application PUBLIC ss_domain ss_agent)
 ss_warnings(ss_application)
