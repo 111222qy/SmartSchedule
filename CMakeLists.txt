@@ -57,6 +57,13 @@ if(BUILD_TESTING)
     target_link_libraries(baseline_tests PRIVATE ss_application ss_sqlite)
     ss_warnings(baseline_tests)
     add_test(NAME baseline_tests COMMAND baseline_tests)
+
+    add_executable(agent_tests
+        tests/agent/agent_tests.cpp
+        tests/agent/independent_oracle.cpp)
+    target_link_libraries(agent_tests PRIVATE ss_application)
+    ss_warnings(agent_tests)
+    add_test(NAME agent_tests COMMAND agent_tests)
 endif()
 
 if(SMARTSCHEDULE_BUILD_DESKTOP)
