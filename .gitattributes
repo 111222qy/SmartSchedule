@@ -1,0 +1,2 @@
+# Preserve upstream SQLite amalgamation bytes and its original whitespace.
+third_party/sqlite/sqlite3* -text -whitespace

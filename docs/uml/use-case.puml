@@ -1,0 +1,51 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+left to right direction
+title SmartSchedule v1 用例图
+actor "排课用户" as User
+rectangle "SmartSchedule 桌面系统" {
+    usecase "管理教师、班级、教室" as Catalog
+    usecase "管理课程需求" as Courses
+    usecase "配置学期与可排时段" as Semester
+    usecase "按班级查看周课表" as View
+    usecase "导出当前周 CSV" as Export
+    usecase "手动安排、编辑、删除" as Manual
+    usecase "校验业务硬约束" as Validate
+    usecase "设置偏好并智能补排" as Generate
+    usecase "感知业务状态" as Perceive
+    usecase "生成、评分与解释方案" as Decide
+    usecase "预览方案及未排原因" as Preview
+    usecase "确认并执行完整方案" as Confirm
+    usecase "检查课表版本" as Revision
+    usecase "事务保存" as Save
+    usecase "拒绝候选方案" as Reject
+}
+User --> Catalog
+User --> Courses
+User --> Semester
+User --> View
+User --> Export
+User --> Manual
+User --> Generate
+User --> Preview
+User --> Confirm
+User --> Reject
+Catalog ..> Validate : <<include>>
+Courses ..> Validate : <<include>>
+Semester ..> Validate : <<include>>
+Manual ..> Validate : <<include>>
+Manual ..> Save : <<include>>
+Generate ..> Perceive : <<include>>
+Generate ..> Decide : <<include>>
+Generate ..> Validate : <<include>>
+Generate ..> Preview : <<include>>
+Confirm ..> Revision : <<include>>
+Confirm ..> Validate : <<include>>
+Confirm ..> Save : <<include>>
+note bottom of Confirm
+  仅 Draft + Complete 可执行。
+  用户确认前不写入正式课表。
+end note
+@enduml

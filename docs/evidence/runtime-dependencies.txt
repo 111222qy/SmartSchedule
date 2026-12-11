@@ -1,0 +1,7 @@
+DLL Name: d2d1.dll
+DLL Name: DWrite.dll
+DLL Name: KERNEL32.dll
+DLL Name: msvcrt.dll
+DLL Name: ole32.dll
+DLL Name: SHELL32.dll
+DLL Name: USER32.dll

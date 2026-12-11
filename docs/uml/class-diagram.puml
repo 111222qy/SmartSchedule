@@ -1,0 +1,142 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+title SmartSchedule v1 核心类图（省略辅助 DTO 与错误封装）
+
+package "domain" {
+    class SemesterSettings {
+        -startDate : LocalDate
+        -totalWeeks : int
+        -allowedSlots : Set
+    }
+    class Teacher {
+        -id : EntityId
+        -code : string
+        -unavailability : List
+    }
+    class StudentGroup {
+        -id : EntityId
+        -studentCount : int
+    }
+    class Classroom {
+        -id : EntityId
+        -capacity : int
+        -roomType : RoomType
+        -unavailability : List
+    }
+    class Course {
+        -id : EntityId
+        -teacherId : EntityId
+        -groupId : EntityId
+        -weeklyPeriods : int
+        -sessionPeriods : int
+    }
+    class WeekPattern <<value object>> {
+        -weekFrom : int
+        -weekTo : int
+        -rule : WeekRule
+        +activeWeeks(totalWeeks) : List
+    }
+    class TimeSlot <<value object>> {
+        -weekday : int
+        -startPeriod : int
+        -duration : int
+        +endPeriod() : int
+    }
+    class ScheduleEntry {
+        -id : EntityId
+        -courseId : EntityId
+        -classroomId : EntityId
+    }
+    class ScheduleContext <<snapshot>> {
+        +revision() : Revision
+    }
+    interface IConflictChecker {
+        +validateContext(context) : ValidationReport
+        +checkEntry(context, entry, additions, excludedId) : ValidationReport
+        +validatePlan(context, additions, targets, requireComplete) : ValidationReport
+    }
+    class ConflictChecker
+    IConflictChecker <|.. ConflictChecker
+    class SchedulePlan {
+        -baseRevision : Revision
+        -entries : List<ProposedEntry>
+        -resultStatus : PlanStatus
+        -explanation : DecisionExplanation
+    }
+    Teacher "1" <-- "0..*" Course : teacherId
+    StudentGroup "1" <-- "0..*" Course : groupId
+    Course "1" <-- "0..*" ScheduleEntry : courseId
+    Classroom "1" <-- "0..*" ScheduleEntry : classroomId
+    Course "1" *-- "1" WeekPattern
+    ScheduleEntry "1" *-- "1" TimeSlot
+    ScheduleContext "1" *-- "0..1" SemesterSettings : required after setup
+    ScheduleContext "1" o-- "0..*" Course : copies
+    ScheduleContext "1" o-- "0..*" Teacher : copies
+    ScheduleContext "1" o-- "0..*" StudentGroup : copies
+    ScheduleContext "1" o-- "0..*" Classroom : copies
+    ScheduleContext "1" o-- "0..*" ScheduleEntry : copies
+    SchedulePlan "1" *-- "1" ScheduleContext : frozen input
+    IConflictChecker ..> ScheduleContext
+}
+package "agent" {
+    interface IScheduleAgent {
+        +generatePlan(context, request, token, progress) : Result<PlanResult>
+    }
+    class ScheduleAgent
+    class CandidateGenerator
+    class PlanEvaluator
+    IScheduleAgent <|.. ScheduleAgent
+    ScheduleAgent --> CandidateGenerator
+    ScheduleAgent --> PlanEvaluator
+    ScheduleAgent --> IConflictChecker
+    ScheduleAgent ..> SchedulePlan : produces
+}
+package "application" {
+    interface IScheduleRepository {
+        +loadContext() : Result<ScheduleContext>
+        +applyMutation(command, revision, validator) : Result<MutationReceipt>
+        +storeDraft(plan) : Result<PlanId>
+        +loadPlan(id) : Result<StoredPlan>
+        +rejectDraft(id) : Result<Unit>
+        +commitPlan(id, revision, validator) : Result<CommitReceipt>
+    }
+    class CatalogService
+    class ScheduleService
+    class PlanningService {
+        +generate(request, token, progress) : Result<PlanPreview>
+        +confirm(id, baseRevision) : Result<CommitReceipt>
+        +reject(id) : Result<Unit>
+    }
+    CatalogService --> IScheduleRepository
+    CatalogService --> IConflictChecker
+    ScheduleService --> IScheduleRepository
+    ScheduleService --> IConflictChecker
+    PlanningService --> IScheduleRepository
+    PlanningService --> IScheduleAgent
+    PlanningService --> IConflictChecker
+}
+package "infrastructure" {
+    class SQLiteScheduleRepository
+    class DatabaseConnection
+    IScheduleRepository <|.. SQLiteScheduleRepository
+    SQLiteScheduleRepository "1" *-- "1" DatabaseConnection
+}
+package "app" {
+    class MainWindow
+    class TimetableView
+    class PlanPreviewDialog
+    MainWindow --> CatalogService
+    MainWindow --> ScheduleService
+    MainWindow --> PlanningService
+    MainWindow *-- TimetableView
+    MainWindow *-- PlanPreviewDialog
+}
+note bottom of ScheduleEntry
+  周次继承所属 Course。
+  关联通过 ID 解析，不持有资源裸指针。
+end note
+@enduml

@@ -1,0 +1,5 @@
+#pragma once
+
+namespace smartschedule::detail {
+inline constexpr char initialSchema[] = R"ss_schema(@SMARTSCHEDULE_SCHEMA@)ss_schema";
+}

@@ -1,0 +1,11 @@
+SmartSchedule 开发基线 v1
+
+解压后双击 SmartScheduleApp.exe，保留同级 resources/background.jpg。
+使用左右箭头切换周次，“本周”回到当前周；滚轮上下浏览十四节课。
+窗口显示软件一班的只读示例课表，单周为离散数学，双周为大学英语。
+
+这是组长交付给 A/B 的可构建开发基础，尚未开放课程编辑、数据库业务读写和智能排课。
+示例课程不写入数据库。首次启动仅在 LocalAppData/SmartSchedule 创建空数据库结构。
+基线 ZIP 不是最终课程作品安装包，最终业务与安装包由后续里程碑完成。
+
+源码与接口请查看源码包的 docs/team-onboarding.md 和 BASELINE-MANIFEST.json。

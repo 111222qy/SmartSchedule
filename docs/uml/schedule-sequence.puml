@@ -1,0 +1,85 @@
+@startuml
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+title SmartSchedule v1 智能补排与确认执行顺序图
+actor "排课用户" as U
+boundary "MainWindow / 预览" as UI
+control "PlanningService\n（工作线程）" as S
+participant "IScheduleRepository\nSQLite 实现" as R
+database "SQLite" as DB
+control "ScheduleAgent" as A
+control "ConflictChecker" as C
+
+U -> UI : 选择待排课程与偏好，开始
+UI -> S : generate(request, token, progress)
+S -> R : loadContext()
+R -> DB : 短读事务：读取 revision 与全部状态
+DB --> R : 一致性快照
+R --> S : ScheduleContext
+S -> A : generatePlan(context, request, token, progress)
+A -> C : validateContext(context)
+C --> A : 输入/现有课表检查
+loop 候选搜索，受节点/时间预算与取消控制
+    A -> C : checkEntry(context, candidate, additions)
+    C --> A : 约束结果
+    A -> A : 放置/回溯、评分、缓存最佳结果
+end
+A --> S : PlanResult（状态、方案、解释、统计）
+alt Cancelled / InvalidInput / 服务失败
+    S --> UI : 取消、输入问题或结构化错误
+else 有可预览的结果
+    S -> C : validatePlan(context, additions, targets, Complete?)
+    C --> S : 二次验证结果
+    S -> R : storeDraft(plan)
+    R -> DB : 事务保存快照与候选，不改正式课表/revision
+    DB --> R : planId
+    R --> S : planId
+    S --> UI : PlanPreview（taskId 校验后展示）
+    UI --> U : 原课表、新增安排、评分、未排原因
+end
+
+alt 用户拒绝草稿
+    U -> UI : 拒绝
+    UI -> S : reject(planId)
+    S -> R : rejectDraft(planId)
+    R -> DB : Draft → Rejected
+else 用户确认完整草稿
+    U -> UI : 确认
+    UI -> S : confirm(planId, baseRevision)
+    S -> R : commitPlan(planId, revision, validator)
+    R -> DB : BEGIN IMMEDIATE；读取方案状态和当前 revision
+    DB --> R : 状态、版本
+    alt 已 Applied
+        R -> DB : 结束事务，读取原 receipt
+        R --> S : AlreadyApplied（成功且不重复插入）
+    else 非 Draft + Complete
+        R -> DB : 结束事务
+        R --> S : NotExecutable
+    else 来源版本过期
+        R -> DB : Draft → Stale；COMMIT
+        R --> S : StaleContext
+    else 可执行且版本一致
+        R -> DB : 在写事务内重载完整当前上下文
+        DB --> R : 当前业务状态
+        R -> S : validator(current, storedPlan)
+        S -> C : validatePlan + 检查来源与原安排不变
+        C --> S : ValidationReport
+        S --> R : ValidationReport
+        alt 验证失败
+            R -> DB : ROLLBACK
+            R --> S : ValidationFailed
+        else 验证通过
+            R -> DB : 插入新增安排；revision + 1
+            R -> DB : 写 Applied、receipt 与执行时间；COMMIT
+            alt COMMIT 成功
+                R --> S : CommitReceipt
+            else 数据库失败
+                R -> DB : ROLLBACK（如事务仍活动）
+                R --> S : StorageError / Busy
+            end
+        end
+    end
+    S --> UI : 保存结果或明确错误
+    UI --> U : 刷新课表 / 提示重生成或重试
+end
+@enduml

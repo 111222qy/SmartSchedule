@@ -1,0 +1,22 @@
+Python 3.11.1; SQLite 3.39.4
+Scope: executable schema design only; not C++ application/agent tests.
+
+test_applied_plan_requires_complete_result_and_receipt_fields (__main__.SchemaChecks.test_applied_plan_requires_complete_result_and_receipt_fields) ... ok
+test_ddl_rejects_second_initialization_without_data_loss (__main__.SchemaChecks.test_ddl_rejects_second_initialization_without_data_loss) ... ok
+test_file_persistence_after_reopen (__main__.SchemaChecks.test_file_persistence_after_reopen) ... ok
+test_foreign_key_rejects_orphan_entry (__main__.SchemaChecks.test_foreign_key_rejects_orphan_entry) ... ok
+test_independent_same_name_courses_allowed (__main__.SchemaChecks.test_independent_same_name_courses_allowed) ... ok
+test_live_references_restrict_deletion (__main__.SchemaChecks.test_live_references_restrict_deletion) ... ok
+test_mid_transaction_error_rolls_back_rows_and_revision (__main__.SchemaChecks.test_mid_transaction_error_rolls_back_rows_and_revision) ... ok
+test_plan_entry_cascade_and_unique_index (__main__.SchemaChecks.test_plan_entry_cascade_and_unique_index) ... ok
+test_resource_unavailability_cascades (__main__.SchemaChecks.test_resource_unavailability_cascades) ... ok
+test_row_boundaries_and_strict_integer_fields (__main__.SchemaChecks.test_row_boundaries_and_strict_integer_fields) ... ok
+test_schema_integrity_and_version (__main__.SchemaChecks.test_schema_integrity_and_version) ... ok
+test_singleton_semester_and_allowed_slot_relation (__main__.SchemaChecks.test_singleton_semester_and_allowed_slot_relation) ... ok
+test_snapshot_history_survives_live_catalog_deletion (__main__.SchemaChecks.test_snapshot_history_survives_live_catalog_deletion) ... ok
+test_unique_codes_and_duplicate_entry (__main__.SchemaChecks.test_unique_codes_and_duplicate_entry) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.687s
+
+OK

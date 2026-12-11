@@ -14,3 +14,8 @@ cbuild/
 # IDE and local AI assistant files
 .vscode/
 .workbuddy/
+
+# C++ generated artifacts (source and third_party stay versioned)
+/build/
+/dist/
+/CMakeUserPresets.json

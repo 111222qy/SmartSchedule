@@ -1,0 +1,44 @@
+Start testing: Dec 11 12:19 中国标准时间
+----------------------------------------------------------
+1/2 Testing: baseline_tests
+1/2 Test: baseline_tests
+Command: "S:/SmartSchedule/build/mingw-release/baseline_tests.exe"
+Directory: S:/SmartSchedule/build/mingw-release
+"baseline_tests" start time: Dec 11 12:19 中国标准时间
+Output:
+----------------------------------------------------------
+PASS date_and_semester_boundaries
+PASS absolute_week_parity_and_time_overlap
+PASS entity_validation_and_ownership
+PASS domain_to_week_view_pipeline
+PASS thread_cancellation_and_public_contracts
+PASS real_sqlite_initialization_and_reopen
+PASS unsupported_database_preservation
+PASS sqlite_transaction_rollback
+PASS missing_version_one_tables_rejected
+SQLite 3.51.1; 9/9 baseline checks passed
+<end of output>
+Test time =   0.09 sec
+----------------------------------------------------------
+Test Passed.
+"baseline_tests" end time: Dec 11 12:19 中国标准时间
+"baseline_tests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+2/2 Testing: legacy_c_tests
+2/2 Test: legacy_c_tests
+Command: "S:/SmartSchedule/build/mingw-release/schedule_tests.exe"
+Directory: S:/SmartSchedule/build/mingw-release
+"legacy_c_tests" start time: Dec 11 12:19 中国标准时间
+Output:
+----------------------------------------------------------
+all SmartSchedule C tests passed
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"legacy_c_tests" end time: Dec 11 12:19 中国标准时间
+"legacy_c_tests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Dec 11 12:19 中国标准时间
