@@ -453,12 +453,17 @@ void TimetableView::DrawSidebar(TimetableViewState& state) {
         y += 26.0f;
     };
 
-    wchar_t startText[32] = {};
-    swprintf_s(startText, L"%04d-%02d-%02d", state.tt.startYear, state.tt.startMonth,
-               state.tt.startDay);
+    std::wstring startText = L"\u2014";
+    if (state.tt.startYear > 0) {
+        wchar_t buffer[32] = {};
+        swprintf_s(buffer, L"%04d-%02d-%02d", state.tt.startYear, state.tt.startMonth,
+                   state.tt.startDay);
+        startText = buffer;
+    }
     line(L"开学日期", startText);
     line(L"当前周次", L"第 " + std::to_wstring(state.tt.currentWeek) + L" 周");
-    line(L"学期周数", std::to_wstring(state.tt.totalWeeks) + L" 周");
+    line(L"学期周数", state.tt.totalWeeks > 0 ? std::to_wstring(state.tt.totalWeeks) + L" 周"
+                                             : std::wstring(L"\u2014"));
 
     y += 10.0f;
     LineR(rt_, 20.0f, y, 220.0f, y, kLine, 0.9f);
@@ -566,8 +571,10 @@ void TimetableView::DrawGrid(TimetableViewState& state) {
     }
 
     if (state.tt.items.empty()) {
-        TextIn(rt_, fmtBody_,
-               L"当前班级还没有课程安排：点击空白格子新增，或使用“排课”菜单。",
+        const std::wstring hint = state.emptyHint.empty()
+            ? std::wstring(L"当前班级还没有课程安排：点击空白格子新增，或使用“排课”菜单。")
+            : state.emptyHint;
+        TextIn(rt_, fmtBody_, hint,
                D2D1::RectF(L.gridX + L.timeColW, L.rowsTop + 40.0f, L.dayHeader.right,
                            L.rowsTop + 80.0f),
                kInk3, DWRITE_TEXT_ALIGNMENT_CENTER);

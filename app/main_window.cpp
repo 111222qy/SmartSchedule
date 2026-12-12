@@ -59,6 +59,15 @@ void MainWindow::refreshWeekData(bool firstLoad) {
     }
     state_.tt = data;
     state_.tt.currentWeek = currentWeek;
+    if (!session_.configured()) {
+        state_.tt.startYear = 0;
+        state_.tt.totalWeeks = 0;
+        state_.emptyHint = L"尚未配置学期：请使用“资料 → 学期设置”创建学期与允许排课的时段。";
+    } else if (session_.context().groups.empty()) {
+        state_.emptyHint = L"还没有班级：请使用“资料 → 班级管理”添加班级。";
+    } else {
+        state_.emptyHint.clear();
+    }
     if (firstLoad) state_.viewWeek = currentWeek;
     state_.viewWeek = std::clamp(state_.viewWeek, 1, std::max(1, state_.tt.totalWeeks));
     state_.scroll = 0;
