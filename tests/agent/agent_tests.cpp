@@ -818,6 +818,109 @@ std::string testWhiteBoxPathCoverage() {
     return "TimeLimit, multi-fault prepare, and Phase-2 Partial+Exhausted path verified";
 }
 
+std::string testR2PrepareWallClockBudget() {
+    class SlowPrepareChecker final : public IConflictChecker {
+    public:
+        explicit SlowPrepareChecker(std::int64_t validateContextUs, std::int64_t checkEntryUs)
+            : validateContextUs_(validateContextUs), checkEntryUs_(checkEntryUs) {}
+
+        ValidationReport validateContext(const ScheduleContext&) const override {
+            busyWaitUs(validateContextUs_);
+            return {};
+        }
+        ValidationReport checkEntry(const ScheduleContext&, const ProposedEntry&,
+                                    const std::vector<ProposedEntry>&, std::optional<EntityId>) const override {
+            ++checkEntryCalls_;
+            busyWaitUs(checkEntryUs_);
+            return {};
+        }
+        ValidationReport validatePlan(const ScheduleContext&, const std::vector<ProposedEntry>&,
+                                      const std::vector<EntityId>&, bool) const override {
+            return {};
+        }
+
+        std::int64_t checkEntryCalls() const noexcept { return checkEntryCalls_; }
+
+    private:
+        static void busyWaitUs(std::int64_t us) {
+            if (us <= 0) return;
+            const auto until = std::chrono::steady_clock::now() + std::chrono::microseconds(us);
+            while (std::chrono::steady_clock::now() < until) {
+            }
+        }
+        std::int64_t validateContextUs_;
+        std::int64_t checkEntryUs_;
+        mutable std::int64_t checkEntryCalls_ = 0;
+    };
+
+    // Part A: 200 rooms x 7x14 slots, 200us per checkEntry (~3.9s if unbounded), maxElapsedMs=15.
+    ScheduleContext ctx;
+    ctx.semester.emplace(LocalDate(2026, 8, 31), 18, 14, makeStandardSlots(7, 14));
+    ctx.teachers.emplace_back(1, TeacherData{"T01", "教师", {}});
+    ctx.groups.emplace_back(1, StudentGroupData{"G01", "班级", 30});
+    for (int i = 1; i <= 200; ++i) {
+        ctx.classrooms.emplace_back(i, ClassroomData{"R" + std::to_string(i),
+                                                     "室" + std::to_string(i),
+                                                     50, RoomType::General, {}});
+    }
+    ctx.courses.emplace_back(1, CourseData{"C01", "大规模候选测试", 1, 1, 2, 2,
+                                           RoomType::General, WeekPattern(1, 18)});
+
+    PlanningRequest req;
+    req.targetCourseIds = {1};
+    req.budget = SearchBudget{50000, 15};
+    CancellationSource cancel;
+
+    SlowPrepareChecker enumSlowChecker(0, 200);
+    ScheduleAgent enumAgent(enumSlowChecker);
+    const auto t0 = std::chrono::steady_clock::now();
+    auto resA = enumAgent.generatePlan(ctx, req, cancel.token(), nullptr);
+    const auto wallMsA = std::chrono::duration_cast<std::chrono::milliseconds>(
+                             std::chrono::steady_clock::now() - t0)
+                             .count();
+
+    require(resA.hasValue(), "R2-A must return typed PlanResult");
+    require(resA.value().resultStatus == PlanStatus::BudgetExceeded &&
+                resA.value().terminationReason == TerminationReason::TimeLimit,
+            "R2-A expected BudgetExceeded + TimeLimit when prepare() hits wall-clock limit");
+    require(resA.value().statistics.nodesVisited == 0 &&
+                !resA.value().statistics.completeSearch &&
+                !resA.value().statistics.optimalityProven,
+            "R2-A expected nodesVisited=0 and completeSearch=false");
+    require(wallMsA < 250, "R2-A prepare() should abort near 15ms, got " + std::to_string(wallMsA) + "ms");
+    require(enumSlowChecker.checkEntryCalls() < 2000,
+            "R2-A checkEntry should have aborted early instead of scanning all 18200 pairs");
+    require(resA.value().plan.has_value() && resA.value().plan->entries.empty() &&
+                resA.value().plan->unscheduled.size() == 1,
+            "R2-A plan should carry empty entries and unscheduled SearchLimit diagnostic");
+
+    bool hasSearchLimit = false;
+    for (const auto& b : resA.value().plan->unscheduled[0].blockers) {
+        if (b.code == "SearchLimit") hasSearchLimit = true;
+    }
+    require(hasSearchLimit, "R2-A unscheduled item must include SearchLimit blocker");
+
+    // Part B: validateContext itself exceeds maxElapsedMs=10 -> TimeLimit before candidate enumeration.
+    SlowPrepareChecker ctxSlowChecker(20000, 0);
+    ScheduleAgent ctxAgent(ctxSlowChecker);
+    PlanningRequest reqB;
+    reqB.targetCourseIds = {1};
+    reqB.budget = SearchBudget{50000, 10};
+    auto resB = ctxAgent.generatePlan(ctx, reqB, cancel.token(), nullptr);
+    require(resB.hasValue() &&
+                resB.value().resultStatus == PlanStatus::BudgetExceeded &&
+                resB.value().terminationReason == TerminationReason::TimeLimit &&
+                resB.value().statistics.nodesVisited == 0 &&
+                ctxSlowChecker.checkEntryCalls() == 0,
+            "R2-B expected immediate TimeLimit after slow validateContext without entering checkEntry loop");
+
+    std::ostringstream oss;
+    oss << "200-room prepare aborted in " << wallMsA << "ms ("
+        << enumSlowChecker.checkEntryCalls() << " checkEntry calls) with BudgetExceeded/TimeLimit; "
+        << "slow validateContext also halted at TimeLimit";
+    return oss.str();
+}
+
 }  // namespace
 
 int main() {
@@ -889,6 +992,10 @@ int main() {
          "maxElapsedMs=1 TimeLimit path + multi-fault CandidateGenerator::prepare",
          "TimeLimit recorded cleanly; all perception faults accumulated",
          testWhiteBoxPathCoverage},
+        {"R2_PrepareWallClockBudget",
+         "200 classrooms x 7x14 slots with maxElapsedMs=15 and slow validateContext with maxElapsedMs=10",
+         "BudgetExceeded + TimeLimit within budget (nodesVisited=0), early loop abort + SearchLimit blocker",
+         testR2PrepareWallClockBudget},
     };
 
     int passedCount = 0;
