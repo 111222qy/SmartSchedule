@@ -29,9 +29,13 @@ add_library(ss_domain STATIC domain/model.cpp domain/conflict_checker.cpp)
 target_include_directories(ss_domain PUBLIC "${PROJECT_SOURCE_DIR}")
 ss_warnings(ss_domain)
 
-# B supplies the agent implementation without changing the public port.
-add_library(ss_agent INTERFACE)
-target_link_libraries(ss_agent INTERFACE ss_domain)
+# Compose the reviewed implementations from both members.
+add_library(ss_agent STATIC
+    agent/candidate_generator.cpp
+    agent/plan_evaluator.cpp
+    agent/schedule_agent.cpp)
+target_link_libraries(ss_agent PUBLIC ss_domain)
+ss_warnings(ss_agent)
 add_library(ss_application STATIC application/baseline_preview.cpp application/services.cpp)
 target_link_libraries(ss_application PUBLIC ss_domain ss_agent)
 ss_warnings(ss_application)
@@ -79,6 +83,13 @@ if(BUILD_TESTING)
     target_link_libraries(services_tests PRIVATE ss_application ss_sqlite)
     ss_warnings(services_tests)
     add_test(NAME services_tests COMMAND services_tests)
+
+    add_executable(agent_tests
+        tests/agent/agent_tests.cpp
+        tests/agent/independent_oracle.cpp)
+    target_link_libraries(agent_tests PRIVATE ss_application)
+    ss_warnings(agent_tests)
+    add_test(NAME agent_tests COMMAND agent_tests)
 endif()
 
 if(SMARTSCHEDULE_BUILD_DESKTOP)
