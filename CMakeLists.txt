@@ -76,10 +76,11 @@ if(SMARTSCHEDULE_BUILD_DESKTOP)
     if(NOT WIN32)
         message(FATAL_ERROR "The desktop requires Windows. Set SMARTSCHEDULE_BUILD_DESKTOP=OFF for core tests.")
     endif()
-    add_executable(SmartScheduleApp WIN32 app/bootstrap.cpp app/main_window.cpp
+    add_executable(SmartScheduleApp WIN32 app/bootstrap.cpp app/main_window.cpp app/session.cpp
+        app/text.cpp app/ui/dialogs.cpp app/ui/editors.cpp
         app/preview/timetable_view.cpp app/preview/view_data.cpp)
     target_link_libraries(SmartScheduleApp PRIVATE ss_application ss_sqlite
-        d2d1 dwrite windowscodecs ole32 shell32 uuid user32 gdi32)
+        d2d1 dwrite windowscodecs ole32 shell32 uuid user32 gdi32 comctl32 comdlg32)
     target_compile_definitions(SmartScheduleApp PRIVATE UNICODE _UNICODE NOMINMAX _WIN32_WINNT=0x0A00)
     if(MINGW)
         target_link_options(SmartScheduleApp PRIVATE -municode)
