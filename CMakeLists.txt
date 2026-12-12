@@ -25,14 +25,14 @@ function(ss_warnings target)
     endif()
 endfunction()
 
-add_library(ss_domain STATIC domain/model.cpp)
+add_library(ss_domain STATIC domain/model.cpp domain/conflict_checker.cpp)
 target_include_directories(ss_domain PUBLIC "${PROJECT_SOURCE_DIR}")
 ss_warnings(ss_domain)
 
 # B supplies the agent implementation without changing the public port.
 add_library(ss_agent INTERFACE)
 target_link_libraries(ss_agent INTERFACE ss_domain)
-add_library(ss_application STATIC application/baseline_preview.cpp)
+add_library(ss_application STATIC application/baseline_preview.cpp application/services.cpp)
 target_link_libraries(ss_application PUBLIC ss_domain ss_agent)
 ss_warnings(ss_application)
 
@@ -42,10 +42,21 @@ target_compile_definitions(sqlite3_vendor PRIVATE SQLITE_THREADSAFE=1)
 file(READ "${PROJECT_SOURCE_DIR}/docs/sql/001_initial.sql" SMARTSCHEDULE_SCHEMA)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS docs/sql/001_initial.sql)
 configure_file(infrastructure/sqlite/initial_schema.h.in generated/initial_schema.h @ONLY)
-add_library(ss_sqlite STATIC infrastructure/sqlite/database_connection.cpp)
+add_library(ss_sqlite STATIC infrastructure/sqlite/database_connection.cpp
+    infrastructure/sqlite/json.cpp infrastructure/sqlite/snapshot_json.cpp
+    infrastructure/sqlite/sqlite_schedule_repository.cpp)
 target_link_libraries(ss_sqlite PUBLIC ss_domain sqlite3_vendor)
 target_include_directories(ss_sqlite PRIVATE "${PROJECT_BINARY_DIR}/generated")
 ss_warnings(ss_sqlite)
+
+# dbdump prints table sizes, the schema version and the current revision of a
+# database file, so reports can quote real numbers without external tooling.
+add_executable(dbdump tools/dbdump.cpp)
+target_link_libraries(dbdump PRIVATE sqlite3_vendor)
+ss_warnings(dbdump)
+if(MINGW)
+    target_link_options(dbdump PRIVATE -static -municode)
+endif()
 
 include(CTest)
 if(BUILD_TESTING)
@@ -53,16 +64,32 @@ if(BUILD_TESTING)
     target_link_libraries(baseline_tests PRIVATE ss_application ss_sqlite)
     ss_warnings(baseline_tests)
     add_test(NAME baseline_tests COMMAND baseline_tests)
+
+    add_executable(conflict_checker_tests tests/domain/conflict_checker_tests.cpp)
+    target_link_libraries(conflict_checker_tests PRIVATE ss_domain)
+    ss_warnings(conflict_checker_tests)
+    add_test(NAME conflict_checker_tests COMMAND conflict_checker_tests)
+
+    add_executable(sqlite_repository_tests tests/infrastructure/sqlite_repository_tests.cpp)
+    target_link_libraries(sqlite_repository_tests PRIVATE ss_sqlite)
+    ss_warnings(sqlite_repository_tests)
+    add_test(NAME sqlite_repository_tests COMMAND sqlite_repository_tests)
+
+    add_executable(services_tests tests/application/services_tests.cpp)
+    target_link_libraries(services_tests PRIVATE ss_application ss_sqlite)
+    ss_warnings(services_tests)
+    add_test(NAME services_tests COMMAND services_tests)
 endif()
 
 if(SMARTSCHEDULE_BUILD_DESKTOP)
     if(NOT WIN32)
         message(FATAL_ERROR "The desktop requires Windows. Set SMARTSCHEDULE_BUILD_DESKTOP=OFF for core tests.")
     endif()
-    add_executable(SmartScheduleApp WIN32 app/bootstrap.cpp app/main_window.cpp
+    add_executable(SmartScheduleApp WIN32 app/bootstrap.cpp app/main_window.cpp app/session.cpp
+        app/text.cpp app/ui/dialogs.cpp app/ui/editors.cpp
         app/preview/timetable_view.cpp app/preview/view_data.cpp)
     target_link_libraries(SmartScheduleApp PRIVATE ss_application ss_sqlite
-        d2d1 dwrite windowscodecs ole32 shell32 uuid user32 gdi32)
+        d2d1 dwrite windowscodecs ole32 shell32 uuid user32 gdi32 comctl32 comdlg32)
     target_compile_definitions(SmartScheduleApp PRIVATE UNICODE _UNICODE NOMINMAX _WIN32_WINNT=0x0A00)
     if(MINGW)
         target_link_options(SmartScheduleApp PRIVATE -municode)

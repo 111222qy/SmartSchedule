@@ -10,7 +10,9 @@ $smokeDirectory = Join-Path $BuildDirectory ('smoke-' + [guid]::NewGuid().ToStri
 New-Item -ItemType Directory -Path $smokeDirectory | Out-Null
 $databasePath = Join-Path $smokeDirectory 'schedule.db'
 $resultPath = Join-Path $smokeDirectory 'result.json'
-$arguments = '--smoke-test --database "' + $databasePath + '" --result "' + $resultPath + '"'
+# --seed-demo fills a temporary database through the real services so the smoke
+# test exercises SQLite reads, conflict-checked writes and CSV export.
+$arguments = '--smoke-test --seed-demo --database "' + $databasePath + '" --result "' + $resultPath + '"'
 
 # Deliberately exclude the compiler and CMake directories to verify runtime independence.
 $previousTaskPath = $env:PATH
@@ -25,9 +27,12 @@ try {
     if ($process.ExitCode -ne 0) { throw "Desktop exited with code $($process.ExitCode)" }
     $result = Get-Content -LiteralPath $resultPath -Raw | ConvertFrom-Json
     if (-not $result.frameRendered -or -not $result.backgroundLoaded -or $result.loadedEntries -ne 4 `
-        -or -not $result.weekNavigationPassed -or -not $result.scrollPassed) {
-        throw 'Desktop did not initialize the expected view and resource'
+        -or -not $result.weekNavigationPassed -or -not $result.scrollPassed `
+        -or -not $result.exportPassed -or $result.groups -lt 2) {
+        throw 'Desktop did not initialize the expected view, database or export'
     }
+    $csvPath = Join-Path $smokeDirectory 'smoke-export.csv'
+    if (-not (Test-Path -LiteralPath $csvPath)) { throw 'Desktop did not export the week CSV' }
     Write-Output ($result | ConvertTo-Json -Compress)
     Write-Output "PASS desktop initialization with system-only PATH; evidence: $smokeDirectory"
 } finally {

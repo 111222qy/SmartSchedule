@@ -46,6 +46,7 @@ struct LayoutInfo {
 
 struct TimetableViewState {
     TimetableViewData tt;
+    std::wstring emptyHint;
 
     int viewWeek = 1;
     int scroll = 0;

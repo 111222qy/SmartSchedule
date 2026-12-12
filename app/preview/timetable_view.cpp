@@ -316,7 +316,7 @@ void TimetableView::Paint(TimetableViewState& state) {
                               headerMid + 13.0f);
 
     const float btnY = (kToolbarH - 32.0f) / 2.0f;
-    state.buttons[0] = {{16.0f, btnY, 116.0f, btnY + 32.0f}, L"示例课表", true, false, 0};
+    state.buttons[0] = {{16.0f, btnY, 116.0f, btnY + 32.0f}, L"数据库课表", true, false, 0};
     state.buttons[1] = {{126.0f, btnY, 222.0f, btnY + 32.0f}, L"使用说明", false, true, 1};
 
     rt_->BeginDraw();
@@ -441,7 +441,9 @@ void TimetableView::DrawSidebar(TimetableViewState& state) {
     LineR(rt_, kSidebarW, top, kSidebarW, bottom, kLine, 0.7f);
 
     float y = top + 22.0f;
-    TextIn(rt_, fmtTitle_, L"软件一班 · 示例", D2D1::RectF(20.0f, y, 220.0f, y + 24.0f), kInk);
+    const std::wstring title =
+        state.tt.groupName.empty() ? std::wstring(L"未选择班级") : state.tt.groupName;
+    TextIn(rt_, fmtTitle_, title, D2D1::RectF(20.0f, y, 220.0f, y + 24.0f), kInk);
     y += 34.0f;
 
     auto line = [&](const wchar_t* label, const std::wstring& value) {
@@ -451,12 +453,17 @@ void TimetableView::DrawSidebar(TimetableViewState& state) {
         y += 26.0f;
     };
 
-    wchar_t startText[32] = {};
-    swprintf_s(startText, L"%04d-%02d-%02d", state.tt.startYear, state.tt.startMonth,
-               state.tt.startDay);
+    std::wstring startText = L"\u2014";
+    if (state.tt.startYear > 0) {
+        wchar_t buffer[32] = {};
+        swprintf_s(buffer, L"%04d-%02d-%02d", state.tt.startYear, state.tt.startMonth,
+                   state.tt.startDay);
+        startText = buffer;
+    }
     line(L"开学日期", startText);
     line(L"当前周次", L"第 " + std::to_wstring(state.tt.currentWeek) + L" 周");
-    line(L"学期周数", std::to_wstring(state.tt.totalWeeks) + L" 周");
+    line(L"学期周数", state.tt.totalWeeks > 0 ? std::to_wstring(state.tt.totalWeeks) + L" 周"
+                                             : std::wstring(L"\u2014"));
 
     y += 10.0f;
     LineR(rt_, 20.0f, y, 220.0f, y, kLine, 0.9f);
@@ -472,7 +479,7 @@ void TimetableView::DrawSidebar(TimetableViewState& state) {
     TextIn(rt_, fmtTitle_, L"第 " + std::to_wstring(state.viewWeek) + L" 周",
            D2D1::RectF(20.0f, y, 220.0f, y + 24.0f), kInk);
     y += 32.0f;
-    TextIn(rt_, fmtBody_, L"共 " + std::to_wstring(count) + L" 门课",
+    TextIn(rt_, fmtBody_, L"共 " + std::to_wstring(count) + L" 次安排",
            D2D1::RectF(20.0f, y, 220.0f, y + 20.0f), kInk2);
     y += 26.0f;
 
@@ -480,10 +487,10 @@ void TimetableView::DrawSidebar(TimetableViewState& state) {
                                                                   : L"正在查看非本周课表";
     TextIn(rt_, fmtSmall_, hint, D2D1::RectF(20.0f, y, 220.0f, y + 18.0f), kInk3);
 
-    TextIn(rt_, fmtSmall_, L"点空白格子新增课程", D2D1::RectF(20.0f, heightDip_ - kStatusH - 62.0f,
+    TextIn(rt_, fmtSmall_, L"点空白格子新增安排", D2D1::RectF(20.0f, heightDip_ - kStatusH - 62.0f,
                                                         220.0f, heightDip_ - kStatusH - 46.0f),
            kInk2);
-    TextIn(rt_, fmtSmall_, L"点卡片编辑或删除", D2D1::RectF(20.0f, heightDip_ - kStatusH - 42.0f,
+    TextIn(rt_, fmtSmall_, L"点卡片管理该周安排", D2D1::RectF(20.0f, heightDip_ - kStatusH - 42.0f,
                                                       220.0f, heightDip_ - kStatusH - 26.0f),
            kInk2);
 }
@@ -561,6 +568,16 @@ void TimetableView::DrawGrid(TimetableViewState& state) {
         TextIn(rt_, fmtBody_, kDayNames[d],
                D2D1::RectF(x, L.dayHeader.top, x + L.colW, L.dayHeader.bottom),
                isToday ? kAccent : kInk2, DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
+
+    if (state.tt.items.empty()) {
+        const std::wstring hint = state.emptyHint.empty()
+            ? std::wstring(L"当前班级还没有课程安排：点击空白格子新增，或使用“排课”菜单。")
+            : state.emptyHint;
+        TextIn(rt_, fmtBody_, hint,
+               D2D1::RectF(L.gridX + L.timeColW, L.rowsTop + 40.0f, L.dayHeader.right,
+                           L.rowsTop + 80.0f),
+               kInk3, DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 
     rt_->PushAxisAlignedClip(L.gridView, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
@@ -677,7 +694,7 @@ void TimetableView::DrawStatusBar(TimetableViewState& state) {
     }
 
     const std::wstring text = L"第 " + std::to_wstring(state.viewWeek) + L" 周 · " +
-                              std::to_wstring(count) + L" 次安排 · 示例预览，滚轮可上下浏览";
+                              std::to_wstring(count) + L" 次安排 · 数据来自 SQLite 数据库，滚轮可上下浏览";
     TextIn(rt_, fmtSmall_, text, D2D1::RectF(16.0f, top, widthDip_ - 80.0f, heightDip_), kInk3);
     TextIn(rt_, fmtSmall_, L"基线 v1",
            D2D1::RectF(widthDip_ - 80.0f, top, widthDip_ - 16.0f, heightDip_), kInk3,

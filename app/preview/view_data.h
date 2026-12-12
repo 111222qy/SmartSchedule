@@ -2,6 +2,8 @@
 
 #include "domain/model.h"
 
+#include <string>
+
 namespace smartschedule::desktop {
 
 inline constexpr int kPeriodCount = 14;
@@ -16,6 +18,7 @@ struct CourseViewItem {
 };
 struct TimetableViewData {
     std::vector<CourseViewItem> items;
+    std::wstring groupName;
     int startYear = 2026, startMonth = 8, startDay = 31;
     int totalWeeks = 20, currentWeek = 1;
 };

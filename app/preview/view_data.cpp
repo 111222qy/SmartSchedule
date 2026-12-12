@@ -1,9 +1,23 @@
 #include "app/preview/view_data.h"
+
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+
 #include <algorithm>
 #include <stdexcept>
 
 namespace smartschedule::desktop {
 namespace {
+std::wstring wideText(const std::string& text) {
+    if (text.empty()) return std::wstring();
+    const int length = static_cast<int>(text.size());
+    const int count = MultiByteToWideChar(CP_UTF8, 0, text.data(), length, nullptr, 0);
+    std::wstring result(static_cast<std::size_t>(count), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, text.data(), length, result.data(), count);
+    return result;
+}
 template <class T> const T& byId(const std::vector<T>& values, EntityId id) {
     const auto match = std::find_if(values.begin(), values.end(),
         [id](const T& value) { return value.id() == id; });
@@ -23,8 +37,9 @@ const PeriodInfo* PeriodTable() {
 TimetableViewData makeViewData(const ScheduleContext& context, EntityId groupId,
                                const LocalDate& today) {
     if (!context.semester) throw std::invalid_argument("Semester is not configured");
-    byId(context.groups, groupId);
+    const StudentGroup& selected = byId(context.groups, groupId);
     TimetableViewData result;
+    result.groupName = wideText(selected.data().name);
     const auto& settings = *context.semester;
     result.startYear = settings.startDate().year();
     result.startMonth = settings.startDate().month();
