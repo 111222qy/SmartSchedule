@@ -254,6 +254,18 @@ ValidationReport ConflictChecker::validateContext(const ScheduleContext& context
 
     // H02 for the stored schedule.
     for (const auto& entry : context.currentEntries) {
+        // The stored schedule must obey the same session length rule the candidate
+        // path applies, otherwise a manual write could bypass it.
+        const auto courseIt = index.courses.find(entry.data().courseId);
+        if (courseIt != index.courses.end() &&
+            entry.data().slot.duration() != courseIt->second->data().sessionPeriods) {
+            ConstraintIssue length = makeIssue("H02", "InvalidDuration",
+                "Stored entry length does not match the course session length");
+            length.entryIds.push_back(entry.id());
+            length.courseIds.push_back(entry.data().courseId);
+            length.overlap = entry.data().slot;
+            report.issues.push_back(length);
+        }
         if (semester.permits(entry.data().slot)) continue;
         ConstraintIssue outside = makeIssue("H02", "SlotNotAllowed",
             "Stored entry uses a period outside the semester allowed slots");

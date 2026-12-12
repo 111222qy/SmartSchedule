@@ -273,6 +273,42 @@ void exportWeekWritesEscapedCsv() {
           "CSV quoting mismatch");
 }
 
+void scheduleServiceEnforcesSessionLengthOnStoredEntries() {
+    TemporaryDatabase fixture;
+    const ConflictChecker checker;
+    Seeded seeded = seedCatalog(fixture, checker);
+    CatalogService catalog(*seeded.repository, checker);
+    ScheduleService scheduler(*seeded.repository, checker);
+    Revision revision = seeded.revision;
+
+    // 1. A new session longer than the course declaration must be refused.
+    expectError(addEntry(scheduler, seeded.course, seeded.classroom, 1, 1, 3, revision),
+                ErrorCode::ValidationFailed, "A 3-period session must be refused");
+    check(seeded.repository->loadContext().value().currentEntries.empty(), "Refused entry must not persist");
+
+    // 2. Extending a stored entry to 3 periods must be refused as well.
+    auto entry = addEntry(scheduler, seeded.course, seeded.classroom, 1, 1, 2, revision);
+    check(entry.hasValue(), "Legal entry creation failed");
+    revision = entry.value().newRevision;
+    const EntityId entryId = entry.value().affectedIds.at(0);
+    expectError(scheduler.execute(ManualScheduleMutation{Update<ScheduleEntryData>{
+                    entryId, ScheduleEntryData{seeded.course, seeded.classroom, TimeSlot(1, 1, 3)}}},
+                revision),
+                ErrorCode::ValidationFailed, "Extending a stored entry must be refused");
+
+    // 3. Changing the course session length invalidates the stored entry.
+    const CourseData longer{"C01", "课程甲", seeded.teacher, seeded.group, 6, 3, RoomType::General,
+                            WeekPattern(1, 18)};
+    expectError(catalog.execute(CatalogMutation{Update<CourseData>{seeded.course, longer}}, revision),
+                ErrorCode::ValidationFailed, "A course session change must not orphan a stored entry");
+
+    const ScheduleContext reloaded = seeded.repository->loadContext().value();
+    check(reloaded.currentEntries.size() == 1, "The stored entry must survive both refusals");
+    check(reloaded.currentEntries.front().data().slot.duration() == 2, "Stored duration must not change");
+    check(reloaded.courses.front().data().sessionPeriods == 2, "Course session length must not change");
+    check(reloaded.revision == revision, "Refusals must not bump the revision");
+}
+
 void servicesPropagateStaleRevisions() {
     TemporaryDatabase fixture;
     const ConflictChecker checker;
@@ -299,6 +335,7 @@ int main() {
         {"schedule_service_blocks_clashes", scheduleServiceBlocksTeacherAndRoomClashes},
         {"week_view_filters_and_sorts", weekViewFiltersAndSorts},
         {"week_export_escapes_csv", exportWeekWritesEscapedCsv},
+        {"schedule_service_enforces_session_length", scheduleServiceEnforcesSessionLengthOnStoredEntries},
         {"services_propagate_stale_revisions", servicesPropagateStaleRevisions},
     };
     int failed = 0;

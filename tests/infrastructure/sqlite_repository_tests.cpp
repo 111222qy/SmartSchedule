@@ -1,6 +1,7 @@
 #include "application/ports/schedule_repository.h"
 #include "domain/conflict_checker.h"
 #include "infrastructure/sqlite/database_connection.h"
+#include "infrastructure/sqlite/snapshot_json.h"
 #include "infrastructure/sqlite/sqlite_schedule_repository.h"
 #include <sqlite3.h>
 
@@ -285,6 +286,40 @@ void draftRoundTripPreservesTheSnapshot() {
     check(read.plan.resultStatus == PlanStatus::Complete && read.plan.statistics.nodesVisited == 12,
           "Draft result metadata mismatch");
     check(read.plan.score.has_value() && read.plan.score->totalPenalty == 7, "Draft score mismatch");
+    check(read.plan.algorithmVersion == plan.algorithmVersion && !read.plan.algorithmVersion.empty(),
+          "Draft must keep the algorithm version");
+}
+
+void storeDraftRequiresAlgorithmVersion() {
+    TemporaryDatabase fixture;
+    auto repository = openRepository(fixture);
+    const Fixture seeded = seedCatalog(*repository);
+    const ScheduleContext context = repository->loadContext().value();
+
+    SchedulePlan plan = makePlan(context, seeded.course,
+        {ProposedEntry{0, seeded.course, seeded.classroom, TimeSlot(1, 1, 2)}});
+    plan.algorithmVersion.clear();
+    // Column level CHECK would also refuse an empty value; storeDraft rejects it first
+    // so the failure is reported as an input error rather than a storage error.
+    expectError(repository->storeDraft(plan), ErrorCode::InvalidInput,
+                "A draft with entries but no algorithm version must be refused");
+}
+
+void requestNullTimeLimitRoundTrips() {
+    PlanningRequest unbounded;
+    unbounded.targetCourseIds = {1};
+    unbounded.budget.maxNodes = 500;
+    unbounded.budget.maxElapsedMs = std::nullopt;
+    const PlanningRequest parsedUnbounded = snapshot::parseRequest(snapshot::serializeRequest(unbounded));
+    check(!parsedUnbounded.budget.maxElapsedMs.has_value(),
+          "A null maxElapsedMs must stay unbounded after the round trip");
+    check(parsedUnbounded.budget.maxNodes == 500, "maxNodes must survive the round trip");
+
+    PlanningRequest bounded = unbounded;
+    bounded.budget.maxElapsedMs = 2500;
+    const PlanningRequest parsedBounded = snapshot::parseRequest(snapshot::serializeRequest(bounded));
+    check(parsedBounded.budget.maxElapsedMs.has_value() && *parsedBounded.budget.maxElapsedMs == 2500,
+          "A finite maxElapsedMs must survive the round trip");
 }
 
 void tamperedDraftsAreRejected() {
@@ -434,6 +469,8 @@ int main() {
         {"foreign_keys_protect_referenced_rows", referencedRowsAreProtectedByForeignKeys},
         {"unavailability_round_trip", unavailabilityRoundTripsThroughTheRepository},
         {"draft_snapshot_round_trip", draftRoundTripPreservesTheSnapshot},
+        {"blank_algorithm_version_is_rejected", storeDraftRequiresAlgorithmVersion},
+        {"request_time_limit_round_trip", requestNullTimeLimitRoundTrips},
         {"tampered_draft_is_rejected", tamperedDraftsAreRejected},
         {"commit_applies_entries_once", commitAppliesEntriesOnce},
         {"changed_catalog_marks_plan_stale", changedCatalogMarksThePlanStale},

@@ -555,9 +555,9 @@ bool sameSlot(const TimeSlot& left, const TimeSlot& right) {
 
 StoredPlan loadPlanRow(sqlite3* database, PlanId id) {
     Statement statement(database,
-                        "SELECT base_revision, lifecycle, result_status, termination_reason, contract_version, "
-                        "context_json, request_json, result_json, penalty, nodes_visited, elapsed_ms, "
-                        "complete_search, optimality_proven, applied_at, applied_revision "
+                        "SELECT base_revision, lifecycle, result_status, termination_reason, algorithm_version, "
+                        "contract_version, context_json, request_json, result_json, penalty, nodes_visited, "
+                        "elapsed_ms, complete_search, optimality_proven, applied_at, applied_revision "
                         "FROM schedule_plans WHERE id = ?");
     statement.bind(1, id);
     if (!statement.step()) throw DbError(ErrorCode::NotFound, "候选方案不存在或已被删除");
@@ -566,19 +566,20 @@ StoredPlan loadPlanRow(sqlite3* database, PlanId id) {
     const std::string lifecycleText = statement.text(1);
     const std::string statusText = statement.text(2);
     const std::string reasonText = statement.text(3);
-    const int contractVersion = statement.int32(4);
-    const std::string contextJson = statement.text(5);
-    const std::string requestJson = statement.text(6);
-    const std::string resultJson = statement.text(7);
-    const bool penaltyIsNull = statement.isNull(8);
-    const std::int64_t penalty = penaltyIsNull ? 0 : statement.integer(8);
-    const std::int64_t nodesVisited = statement.integer(9);
-    const std::int64_t elapsedMs = statement.integer(10);
-    const bool completeSearch = statement.integer(11) != 0;
-    const bool optimalityProven = statement.integer(12) != 0;
-    const bool appliedAtIsNull = statement.isNull(13);
-    const std::string appliedAt = appliedAtIsNull ? std::string() : statement.text(13);
-    const Revision appliedRevision = statement.isNull(14) ? 0 : statement.integer(14);
+    const std::string algorithmVersion = statement.text(4);
+    const int contractVersion = statement.int32(5);
+    const std::string contextJson = statement.text(6);
+    const std::string requestJson = statement.text(7);
+    const std::string resultJson = statement.text(8);
+    const bool penaltyIsNull = statement.isNull(9);
+    const std::int64_t penalty = penaltyIsNull ? 0 : statement.integer(9);
+    const std::int64_t nodesVisited = statement.integer(10);
+    const std::int64_t elapsedMs = statement.integer(11);
+    const bool completeSearch = statement.integer(12) != 0;
+    const bool optimalityProven = statement.integer(13) != 0;
+    const bool appliedAtIsNull = statement.isNull(14);
+    const std::string appliedAt = appliedAtIsNull ? std::string() : statement.text(14);
+    const Revision appliedRevision = statement.isNull(15) ? 0 : statement.integer(15);
 
     if (contractVersion != 1) throw DbError(ErrorCode::StorageError, "候选方案的契约版本不受支持");
 
@@ -587,6 +588,7 @@ StoredPlan loadPlanRow(sqlite3* database, PlanId id) {
     plan.baseContext = snapshot::parseContext(contextJson);
     plan.request = snapshot::parseRequest(requestJson);
     const snapshot::ResultDocument document = snapshot::parseResult(resultJson);
+    plan.algorithmVersion = algorithmVersion;
     plan.contractVersion = contractVersion;
     plan.resultStatus = document.resultStatus;
     plan.terminationReason = document.terminationReason;
@@ -620,6 +622,10 @@ StoredPlan loadPlanRow(sqlite3* database, PlanId id) {
             throw DbError(ErrorCode::StorageError, "候选明细行与结果文档不一致");
     }
     plan.entries = document.entries;
+    // storeDraft refuses a plan with entries but no algorithm version, so a stored
+    // row that lost it would break reproducibility and decision tracing.
+    if (!plan.entries.empty() && plan.algorithmVersion.empty())
+        throw DbError(ErrorCode::StorageError, "候选方案缺少算法版本");
 
     StoredPlan result;
     result.plan = std::move(plan);

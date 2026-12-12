@@ -568,8 +568,11 @@ PlanningRequest parseRequest(const std::string& text) {
     request.preferences.spareCapacity = intField(preferences, "spareCapacity");
     const JsonValue& budget = required(root, "budget");
     request.budget.maxNodes = numberField(budget, "maxNodes");
+    // A JSON null means "no wall-clock deadline" and must reset the field; leaving
+    // the default in place would silently turn an unbounded request into a bounded one.
     const JsonValue& elapsed = required(budget, "maxElapsedMs");
-    if (!elapsed.isNull()) request.budget.maxElapsedMs = elapsed.asNumber();
+    request.budget.maxElapsedMs =
+        elapsed.isNull() ? std::nullopt : std::optional<std::int64_t>(elapsed.asNumber());
     return request;
 }
 

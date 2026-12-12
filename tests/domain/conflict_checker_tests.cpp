@@ -227,6 +227,27 @@ void testValidatePlanRejectsInternalClash() {
           "Two additions must not clash with each other");
 }
 
+void testStoredEntryDurationMustMatchCourse() {
+    const ScheduleContext context = makeContext();
+    ConflictChecker checker;
+    check(checker.validateContext(context).ok(), "The empty context must be valid");
+
+    // The course declares 2-period sessions, so a stored 3-period entry is invalid
+    // even though it was written directly instead of through a candidate check.
+    ScheduleContext wrong = makeContext();
+    wrong.currentEntries.emplace_back(10, ScheduleEntryData{1, 1, TimeSlot(1, 4, 3)});
+    const ValidationReport report = checker.validateContext(wrong);
+    check(hasIssue(report, "H02"), "H02 must reject a stored entry whose length differs from the course");
+
+    bool namesEntry = false;
+    for (const auto& issue : report.issues) {
+        if (issue.type == "InvalidDuration" && !issue.entryIds.empty() && issue.entryIds.front() == 10) {
+            namesEntry = true;
+        }
+    }
+    check(namesEntry, "The duration issue must name the offending entry");
+}
+
 }  // namespace
 
 int main() {
@@ -245,6 +266,7 @@ int main() {
         testH09RejectsOverload();
         testValidatePlanScopeAndCompleteness();
         testValidatePlanRejectsInternalClash();
+        testStoredEntryDurationMustMatchCourse();
     } catch (const std::exception& error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;
