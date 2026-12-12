@@ -12,7 +12,7 @@
 
 ## 1. 自动化测试汇总与通过率
 
-在 Windows x64（TDM-GCC 10.3.0 / CMake 4.1.0-rc1）下，Debug 与 Release 均以 `-Wall -Wextra -Wpedantic` 零警告构建通过，CTest 全部通过（3/3 测试套件，含智能体专项套件 `agent_tests` 15/15 项用例）：
+在 Windows x64（TDM-GCC 10.3.0 / CMake 4.1.0-rc1）下，Debug 与 Release 均以 `-Wall -Wextra -Wpedantic` 零警告构建通过，CTest 全部通过（3/3 测试套件，含智能体专项套件 `agent_tests` 16/16 项用例）：
 
 | 编号 | 测试分类 | 输入摘要 | 预期结果 | 实际结果 | 状态 |
 |---|---|---|---|---|---|
@@ -31,26 +31,29 @@
 | `AG11_SoftScoringWeightsAndDelta` | 软目标权重与计分 | 切换晚课/余量权重；5 项指标及增量 `deltaPenalty` 对照独立暴力计分器 | 权重驱动优选切换；5 项分值与增量 100% 一致 | 全部一致 | PASS |
 | `AG12_MultithreadedCancellation` | 多线程取消 | 后台线程通过回调触发 `cancel()` 及预取消令牌 | 返回 `Cancelled` + `UserCancelled`，`plan=null` | 安全终止无崩溃 | PASS |
 | `WB_01_WhiteBoxPathsAndTimeLimit` | 白盒路径补充 | `maxElapsedMs=1` 触发 `TimeLimit`；多故障 `prepare()`；1 时段排 2 单元触发阶段 2 `Partial` | 准确命中对应终止原因并累计全部感知缺陷 | 全部命中 | PASS |
+| `R2_PrepareWallClockBudget` | R2 墙钟预算回归 | 200 教室 × 7×14 时段（`maxElapsedMs=15`）与慢 `validateContext`（`maxElapsedMs=10`） | 及时返回 `BudgetExceeded + TimeLimit`（`nodesVisited=0`），携带 `SearchLimit` | 15ms（75 次 `checkEntry`）即中止并返回预期结果 | PASS |
 
-- **本轮实测通过率**：智能体模块测试 `15/15 (100%)`；全仓库 CTest（`baseline_tests`、`agent_tests`、`legacy_c_tests`）`3/3 (100%)`。
+- **本轮实测通过率**：智能体模块测试 `16/16 (100%)`；全仓库 CTest（`baseline_tests`、`agent_tests`、`legacy_c_tests`）`3/3 (100%)`。
 - **当前待集成测试（未计入本轮通过率）**：`AG09`（版本过期 `StaleContext`）、`AG10`（SQLite 事务回滚与重复确认幂等）、数据库持久化增删改查重启测试、Win32 界面联调测试（依赖组员 A 的 `ConflictChecker` 与 `SQLiteScheduleRepository` 实现）。
 
 ---
 
 ## 2. 白盒测试材料（核心函数：`ScheduleAgent::generatePlan`）
 
-选择 [agent/schedule_agent.cpp](../agent/schedule_agent.cpp) 第 202–879 行的核心控制流函数 `ScheduleAgent::generatePlan`（决策状态机与两阶段调度主控流程，将内部静态子过程 `prepare()`、`searchComplete()`、`searchPartial()` 与 `validatePlan()` 视为调用节点）进行白盒测试分析。
+选择 [agent/schedule_agent.cpp](../agent/schedule_agent.cpp) 第 202–959 行的核心控制流函数 `ScheduleAgent::generatePlan`（决策状态机与两阶段调度主控流程，将内部静态子过程 `prepare()`、`searchComplete()`、`searchPartial()` 与 `validatePlan()` 视为调用节点）进行白盒测试分析。
 
 ### 2.1 程序流程图
 
 ```mermaid
 flowchart TD
-    A["入口: generatePlan"] --> B["调用 CandidateGenerator::prepare"]
+    A["入口: generatePlan"] --> B["计算统一 deadline 并调用 CandidateGenerator::prepare"]
     B --> C{"problem.cancelled?"}
     C -- "是" --> C1["返回 Cancelled / UserCancelled"]
     C -- "否" --> D{"!problem.inputIssues.ok()?"}
     D -- "是" --> D1["返回 InvalidInput / Precheck"]
-    D -- "否" --> E{"totalRemainingSessions == 0?"}
+    D -- "否" --> DT{"problem.timedOut?"}
+    DT -- "是" --> DT1["返回 BudgetExceeded / TimeLimit (nodes=0)"]
+    DT -- "否" --> E{"totalRemainingSessions == 0?"}
     E -- "是" --> F["调用 validatePlan([], true)"]
     F --> G{"!verifyReport.ok()?"}
     G -- "是" --> G1["返回 InternalError"]
@@ -87,34 +90,36 @@ flowchart TD
 
 将所有早退出口归并至统一退出节点 `N28`，形成单入口（`N1`）单出口（`N28`）控制流图：
 
-- `N1`：入口与 `CandidateGenerator::prepare()`（L206–215）
-- `N2`：判定 `problem.cancelled`（L217）
-- `N3`：构造并返回预取消 `Cancelled`（L218–222）
-- `N4`：判定 `!problem.inputIssues.ok()`（L225）
-- `N5`：构造并返回 `InvalidInput`（L226–231）
-- `N6`：判定 `problem.totalRemainingSessions == 0`（L235）
-- `N7`：零增量 `validatePlan` 与判定 `!verifyReport.ok()`（L236–237）
-- `N8`：返回零增量 `InternalError`（L238–242）
-- `N9`：零增量评分并返回 `Complete`（L245–272）
-- `N10`：预检查界与判定 `maxPlaceableUpperBound == 0`（L276–288）
-- `N11`：构造并返回 `Infeasible / Precheck`（L289–320）
-- `N12`：判定 `completePossibleByPrecheck`（L589）
-- `N13`：调用 `searchComplete()`（L590）
-- `N14`：判定 `!stopped && !bestComplete.has_value()`（L594）
-- `N15`：调用 `searchPartial()`（L672）
-- `N16`：判定 `stopped && stopReason == UserCancelled`（L676）
-- `N17`：返回搜后 `Cancelled`（L677–681）
-- `N18`：判定 `bestComplete.has_value()`（L690）
-- `N19`：置 `finalStatus = Complete`（L691–693）
-- `N20`：判定 `bestPartial.has_value() && !bestPartial->records.empty()`（L694）
-- `N21`：置 `finalStatus = Partial`（L695–696）
-- `N22`：判定 `stopped`（L697）
-- `N23a`：置 `finalStatus = BudgetExceeded`（L698）
-- `N23b`：置 `finalStatus = Infeasible`（L700）
-- `N24`：规范化排序与判定 `finalStatus == Complete || finalStatus == Partial`（L704–725）
-- `N25`：二次验证 `validatePlan` 与判定 `!verifyReport.ok()`（L726–728）
-- `N26`：返回二次验证 `InternalError`（L729–733）
-- `N27`：构建未排项、评分、解释并返回 `Result::success`（L738–870）
+- `N1`：入口、计算 `deadline` 与调用 `CandidateGenerator::prepare()`（L206–220）
+- `N2`：判定 `problem.cancelled`（L222）
+- `N3`：构造并返回预取消 `Cancelled`（L223–227）
+- `N4`：判定 `!problem.inputIssues.ok()`（L230）
+- `N5`：构造并返回 `InvalidInput`（L231–236）
+- `N4b`：判定 `problem.timedOut`（L239）
+- `N5b`：构造并返回准备阶段超时 `BudgetExceeded / TimeLimit`（L240–309）
+- `N6`：判定 `problem.totalRemainingSessions == 0`（L313）
+- `N7`：零增量 `validatePlan` 与判定 `!verifyReport.ok()`（L314–315）
+- `N8`：返回零增量 `InternalError`（L316–320）
+- `N9`：零增量评分并返回 `Complete`（L323–350）
+- `N10`：预检查界与判定 `maxPlaceableUpperBound == 0`（L354–366）
+- `N11`：构造并返回 `Infeasible / Precheck`（L367–397）
+- `N12`：判定 `completePossibleByPrecheck`（L669）
+- `N13`：调用 `searchComplete()`（L670）
+- `N14`：判定 `!stopped && !bestComplete.has_value()`（L674）
+- `N15`：调用 `searchPartial()`（L752）
+- `N16`：判定 `stopped && stopReason == UserCancelled`（L756）
+- `N17`：返回搜后 `Cancelled`（L757–761）
+- `N18`：判定 `bestComplete.has_value()`（L770）
+- `N19`：置 `finalStatus = Complete`（L771–773）
+- `N20`：判定 `bestPartial.has_value() && !bestPartial->records.empty()`（L774）
+- `N21`：置 `finalStatus = Partial`（L775–776）
+- `N22`：判定 `stopped`（L777）
+- `N23a`：置 `finalStatus = BudgetExceeded`（L778）
+- `N23b`：置 `finalStatus = Infeasible`（L780）
+- `N24`：规范化排序与判定 `finalStatus == Complete || finalStatus == Partial`（L784–805）
+- `N25`：二次验证 `validatePlan` 与判定 `!verifyReport.ok()`（L806–808）
+- `N26`：返回二次验证 `InternalError`（L809–813）
+- `N27`：构建未排项、评分、解释并返回 `Result::success`（L818–950）
 - `N28`：统一出口
 
 ```mermaid
@@ -123,7 +128,9 @@ flowchart TD
     N2 -- "T" --> N3 --> N28
     N2 -- "F" --> N4
     N4 -- "T" --> N5 --> N28
-    N4 -- "F" --> N6
+    N4 -- "F" --> N4b
+    N4b -- "T" --> N5b --> N28
+    N4b -- "F" --> N6
     N6 -- "T" --> N7
     N7 -- "T" --> N8 --> N28
     N7 -- "F" --> N9 --> N28
@@ -148,11 +155,11 @@ flowchart TD
     N24 -- "F" --> N27
 ```
 
-- **节点数 $N = 29$**
-- **边数 $E = 41$**
-- **判定节点数 $P = 13$**（`N2, N4, N6, N7, N10, N12, N14, N16, N18, N20, N22, N24, N25`）
+- **节点数 $N = 31$**
+- **边数 $E = 44$**
+- **判定节点数 $P = 14$**（`N2, N4, N4b, N6, N7, N10, N12, N14, N16, N18, N20, N22, N24, N25`）
 - **环形复杂度**：
-  $$V(G) = E - N + 2 = 41 - 29 + 2 = 14 = P + 1$$
+  $$V(G) = E - N + 2 = 44 - 31 + 2 = 15 = P + 1$$
 
 ### 2.3 独立基本路径与对应测试用例
 
@@ -172,10 +179,11 @@ flowchart TD
 | `P12` | `N1-N2-N4-N6-N10-N12-N13-N14-N15-N16-N18-N20-N22-N23b-N24-N27-N28` | 动态候选全部冲突穷尽且 0 放置，输出 `Infeasible + Exhausted` | 结构可覆盖（依赖运行时 `checkEntry` 动态否决全部首层分支） |
 | `P13` | `N1-N2-N4-N6-N10-N12-N13-N14-N16-N18-N19-N24-N25-N26-N28` | 方案二次验证失败返回 `InternalError` | `CHK_01_CheckerDoublePropagation` |
 | `P14` | `catch (const std::exception&)` 异常边界路径 | 注入的 `IConflictChecker` 抛出异常被捕获并转为 `InternalError` | `CHK_01_CheckerDoublePropagation` |
+| `P15` | `N1-N2-N4-N4b-N5b-N28` | 候选准备阶段触及墙钟预算并返回 `BudgetExceeded / TimeLimit` | `R2_PrepareWallClockBudget` |
 
 ### 2.4 语句、分支与条件覆盖分析
 
-- **语句覆盖**：主控分支中除 `N23b`（`Infeasible + Exhausted` 需静态可行但搜索首层动态全部被外部校验器拒绝）外，其余 28/29 节点均在 `agent_tests` 中实际执行。
+- **语句覆盖**：主控分支中除 `N23b`（`Infeasible + Exhausted` 需静态可行但搜索首层动态全部被外部校验器拒绝）外，其余 30/31 节点均在 `agent_tests` 中实际执行。
 - **分支 / 条件覆盖**：
   - `N14 (!stopped && !bestComplete)`：覆盖 `(T,T)->T`（进入阶段 2）、`(F,*)->F`（`AG06`/`AG12` 中断跳过阶段 2）、`(T,F)->F`（`AG01` 找到完整解跳过阶段 2）。
   - `N16 (stopped && stopReason == UserCancelled)`：覆盖 `(T,T)->T`（`AG12`）、`(T,F)->F`（`AG06`/`WB_01` 超预算非取消）、`(F,*)->F`（`AG01` 正常穷尽）。

@@ -18,12 +18,14 @@
 
 ```mermaid
 flowchart TD
-    S["开始: PlanningRequest + ScheduleContext"] --> P["感知阶段: CandidateGenerator::prepare"]
+    S["开始: PlanningRequest + ScheduleContext"] --> P["感知阶段: CandidateGenerator::prepare（含统一 deadline 预算检查）"]
     P --> C1{"是否已请求取消?"}
     C1 -- "是" --> R1["返回 Cancelled / UserCancelled (plan=null)"]
     C1 -- "否" --> C2{"输入或已有课表是否存在错误?"}
     C2 -- "是" --> R2["返回 InvalidInput / Precheck (含 inputIssues)"]
-    C2 -- "否" --> C3{"剩余需排课时 == 0?"}
+    C2 -- "否" --> CT{"准备阶段是否触发墙钟超时?"}
+    CT -- "是" --> RT["返回 BudgetExceeded / TimeLimit (nodes=0)"]
+    CT -- "否" --> C3{"剩余需排课时 == 0?"}
     C3 -- "是" --> V0["IConflictChecker::validatePlan([], complete=true)"]
     V0 --> R3["返回 0 增量 Complete + 评分"]
     C3 -- "否" --> PRE{"所有目标课程均无可用候选?"}
@@ -63,7 +65,8 @@ flowchart TD
    - **MRV 变量选择**：每层递归优先选择剩余合法候选最少的待排课程（平局按课程 `code`、`id` 升序）。
    - **增量惩罚排序与防重复**：合法候选按 `(deltaPenalty, weekday, startPeriod, classroomCode, classroomId)` 排序；同一课程的多个剩余单元强制要求静态候选序号 `staticIndex > lastStaticIdx[course]`，避免排列重复的同时保留全部合法组合。
    - **两阶段调度**：若预检查不排除完整性，阶段 1 专注搜索并缓存最低惩罚的 `Complete` 方案（同时沿途缓存最优 `Partial`）；若无解且预算允许，阶段 2 启用上界剪枝搜索最大化已排周课时的 `Partial` 方案。
-   - **预算与取消**：支持 `maxNodes`、可选 `maxElapsedMs` 与 `CancellationToken`，并在内层检查循环中周期性检查时间与取消标志；通过 `ProgressCallback` 上报进度。
+   - **预算与取消**：在 `ScheduleAgent::generatePlan` 入口计算统一 `deadline` 并传入 `CandidateGenerator::prepare`，使实体校验、`validateContext` 边界、`(weekday, startPeriod, classroom)` 候选枚举循环、以及阶段 1/阶段 2 搜索共享同一时间截止点；同时支持 `maxNodes` 与 `CancellationToken`，并在内层检查循环中周期性检查时间与取消标志；通过 `ProgressCallback` 上报进度。
+   - **联调性能观察（R2 审查备注）**：当教室数量较大（如 200 教室 × 7×14 时段）时，`CandidateGenerator::prepare` 会对通过静态检查的候选调用 `IConflictChecker::checkEntry`；加入 `deadline` 可保证墙钟预算严格受控，后续若发现单次 `checkEntry` 耗时偏高，可在联调阶段结合组员 A 的 `ConflictChecker` 内部索引做协同优化。
 3. **5 项整数软目标（权重范围 0–10，越小越好）**：
    - `latePeriods`（默认权重 3）：目标班级生效周内第 11–14 节占用节数（按班级去重）。
    - `dailyLoad`（默认权重 2）：目标班级生效周每天超过 6 节部分取平方求和。
@@ -104,7 +107,7 @@ sequenceDiagram
 
 ## 3. 典型场景实测决策结果（摘自真实运行日志）
 
-以下结果来自 Release 模式实测日志 [agent-tests-release.log](evidence/agent-tests-release.log)（全部 15 项测试均通过）：
+以下结果来自 Release 模式实测日志 [agent-tests-release.log](evidence/agent-tests-release.log)（全部 16 项测试均通过）：
 
 | 场景类别 | 用例编号 | 输入特征 | 实测状态与终止原因 | 实测关键输出与核验结论 |
 |---|---|---|---|---|
@@ -117,6 +120,7 @@ sequenceDiagram
 | 偏好优化与评分复核 | `AG11_SoftScoringWeightsAndDelta` | 切换 `latePeriods` 与 `spareCapacity` 权重 + 5 项全指标手算验证 | `Complete` / `Exhausted` | 权重调整驱动选课切换，增量 `deltaPenalty` 与 5 项原始/加权分数与独立暴力计分器完全一致 |
 | 增量补排与零增量 | `AG08_IncrementalCompletionAndZeroRemaining` | 4 节周课时已排 2 节 + 基线 `exampleContext()` | `Complete` / `Exhausted` | 仅补排 1 条 2 节新记录并原样保留旧记录；已满课程返回 0 增量 `Complete` |
 | 线程取消 | `AG12_MultithreadedCancellation` | 工作线程回调触发 `source.cancel()` 与预取消令牌 | `Cancelled` / `UserCancelled` | `plan` 为空，无崩溃且不触发二次误报 |
+| 准备阶段墙钟约束（R2） | `R2_PrepareWallClockBudget` | 200 教室 × 7×14 时段（`maxElapsedMs=15`）及慢 `validateContext`（`maxElapsedMs=10`） | `BudgetExceeded` / `TimeLimit` | 200 教室准备在 `15ms`（75 次 `checkEntry`）即中止，`nodesVisited=0`，附 `SearchLimit` 阻塞说明 |
 
 ## 4. 与组员 A 的待对接边界
 
