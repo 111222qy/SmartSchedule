@@ -42,7 +42,9 @@ target_compile_definitions(sqlite3_vendor PRIVATE SQLITE_THREADSAFE=1)
 file(READ "${PROJECT_SOURCE_DIR}/docs/sql/001_initial.sql" SMARTSCHEDULE_SCHEMA)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS docs/sql/001_initial.sql)
 configure_file(infrastructure/sqlite/initial_schema.h.in generated/initial_schema.h @ONLY)
-add_library(ss_sqlite STATIC infrastructure/sqlite/database_connection.cpp)
+add_library(ss_sqlite STATIC infrastructure/sqlite/database_connection.cpp
+    infrastructure/sqlite/json.cpp infrastructure/sqlite/snapshot_json.cpp
+    infrastructure/sqlite/sqlite_schedule_repository.cpp)
 target_link_libraries(ss_sqlite PUBLIC ss_domain sqlite3_vendor)
 target_include_directories(ss_sqlite PRIVATE "${PROJECT_BINARY_DIR}/generated")
 ss_warnings(ss_sqlite)
@@ -58,6 +60,11 @@ if(BUILD_TESTING)
     target_link_libraries(conflict_checker_tests PRIVATE ss_domain)
     ss_warnings(conflict_checker_tests)
     add_test(NAME conflict_checker_tests COMMAND conflict_checker_tests)
+
+    add_executable(sqlite_repository_tests tests/infrastructure/sqlite_repository_tests.cpp)
+    target_link_libraries(sqlite_repository_tests PRIVATE ss_sqlite)
+    ss_warnings(sqlite_repository_tests)
+    add_test(NAME sqlite_repository_tests COMMAND sqlite_repository_tests)
 endif()
 
 if(SMARTSCHEDULE_BUILD_DESKTOP)
