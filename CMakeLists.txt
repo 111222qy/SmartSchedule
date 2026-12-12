@@ -25,7 +25,7 @@ function(ss_warnings target)
     endif()
 endfunction()
 
-add_library(ss_domain STATIC domain/model.cpp)
+add_library(ss_domain STATIC domain/model.cpp domain/conflict_checker.cpp)
 target_include_directories(ss_domain PUBLIC "${PROJECT_SOURCE_DIR}")
 ss_warnings(ss_domain)
 
@@ -53,6 +53,11 @@ if(BUILD_TESTING)
     target_link_libraries(baseline_tests PRIVATE ss_application ss_sqlite)
     ss_warnings(baseline_tests)
     add_test(NAME baseline_tests COMMAND baseline_tests)
+
+    add_executable(conflict_checker_tests tests/domain/conflict_checker_tests.cpp)
+    target_link_libraries(conflict_checker_tests PRIVATE ss_domain)
+    ss_warnings(conflict_checker_tests)
+    add_test(NAME conflict_checker_tests COMMAND conflict_checker_tests)
 endif()
 
 if(SMARTSCHEDULE_BUILD_DESKTOP)
