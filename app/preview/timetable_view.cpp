@@ -479,7 +479,7 @@ void TimetableView::DrawSidebar(TimetableViewState& state) {
     TextIn(rt_, fmtTitle_, L"第 " + std::to_wstring(state.viewWeek) + L" 周",
            D2D1::RectF(20.0f, y, 220.0f, y + 24.0f), kInk);
     y += 32.0f;
-    TextIn(rt_, fmtBody_, L"共 " + std::to_wstring(count) + L" 门课",
+    TextIn(rt_, fmtBody_, L"共 " + std::to_wstring(count) + L" 次安排",
            D2D1::RectF(20.0f, y, 220.0f, y + 20.0f), kInk2);
     y += 26.0f;
 
