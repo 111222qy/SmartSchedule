@@ -90,14 +90,27 @@ std::uint64_t patternToMask(const WeekPattern& pattern, int totalWeeks) noexcept
     return mask;
 }
 
-PreparedProblem CandidateGenerator::prepare(const ScheduleContext& context,
-                                            const PlanningRequest& request,
-                                            const IConflictChecker& checker,
-                                            const CancellationToken& cancellation) const {
+PreparedProblem CandidateGenerator::prepare(
+    const ScheduleContext& context,
+    const PlanningRequest& request,
+    const IConflictChecker& checker,
+    const CancellationToken& cancellation,
+    std::optional<std::chrono::steady_clock::time_point> deadline) const {
     PreparedProblem problem;
 
-    if (cancellation.isCancellationRequested()) {
-        problem.cancelled = true;
+    auto shouldAbort = [&]() -> bool {
+        if (cancellation.isCancellationRequested()) {
+            problem.cancelled = true;
+            return true;
+        }
+        if (deadline.has_value() && std::chrono::steady_clock::now() >= *deadline) {
+            problem.timedOut = true;
+            return true;
+        }
+        return false;
+    };
+
+    if (shouldAbort()) {
         return problem;
     }
 
@@ -213,6 +226,10 @@ PreparedProblem CandidateGenerator::prepare(const ScheduleContext& context,
         }
     }
 
+    if (problem.inputIssues.ok() && shouldAbort()) {
+        return problem;
+    }
+
     // 5. Delegate context validation to shared IConflictChecker.
     ValidationReport checkerReport = checker.validateContext(context);
     if (!checkerReport.ok()) {
@@ -220,11 +237,18 @@ PreparedProblem CandidateGenerator::prepare(const ScheduleContext& context,
             problem.inputIssues.issues.push_back(std::move(issue));
         }
     }
+    if (problem.inputIssues.ok() && shouldAbort()) {
+        return problem;
+    }
 
     // 6. Independent structural and existing-entry checks (guards against permissive stubs).
     std::set<EntityId> seenEntryIds;
     std::unordered_map<EntityId, int> existingSessionsByCourse;
+    std::size_t entryCheckTick = 0;
     for (const auto& entry : context.currentEntries) {
+        if ((++entryCheckTick % 32U) == 0U && problem.inputIssues.ok() && shouldAbort()) {
+            return problem;
+        }
         if (!seenEntryIds.insert(entry.id()).second) {
             problem.inputIssues.issues.push_back(makeIssue(
                 "H01", "DuplicateEntryId", "Duplicate ScheduleEntry ID in context.",
@@ -302,6 +326,7 @@ PreparedProblem CandidateGenerator::prepare(const ScheduleContext& context,
     }
 
     // Check pairwise overlaps among existing entries and H09 weekly period limits.
+    std::size_t pairCheckTick = 0;
     for (std::size_t i = 0; i < context.currentEntries.size(); ++i) {
         const auto& e1 = context.currentEntries[i];
         const auto c1It = problem.courseIndexById.find(e1.data().courseId);
@@ -310,6 +335,9 @@ PreparedProblem CandidateGenerator::prepare(const ScheduleContext& context,
         const std::uint64_t m1 = courseWeekMasks[c1It->second];
 
         for (std::size_t j = i + 1; j < context.currentEntries.size(); ++j) {
+            if ((++pairCheckTick % 64U) == 0U && problem.inputIssues.ok() && shouldAbort()) {
+                return problem;
+            }
             const auto& e2 = context.currentEntries[j];
             const auto c2It = problem.courseIndexById.find(e2.data().courseId);
             if (c2It == problem.courseIndexById.end()) continue;
@@ -419,8 +447,7 @@ PreparedProblem CandidateGenerator::prepare(const ScheduleContext& context,
     // 8. Generate static valid candidates and collect blocker statistics for each target course.
     const std::int64_t roomCount = static_cast<std::int64_t>(sortedClassroomIndices.size());
     for (std::size_t cIdx : sortedTargetIndices) {
-        if (cancellation.isCancellationRequested()) {
-            problem.cancelled = true;
+        if (shouldAbort()) {
             return problem;
         }
 
@@ -453,12 +480,26 @@ PreparedProblem CandidateGenerator::prepare(const ScheduleContext& context,
 
         std::map<std::string, BlockingReason> blockerMap;
         std::set<std::pair<int, int>> distinctSlots;
+        auto finalizePrep = [&]() {
+            prep.distinctValidSlotCount = distinctSlots.size();
+            for (auto& [code, blocker] : blockerMap) {
+                prep.staticBlockers.push_back(std::move(blocker));
+            }
+            std::sort(prep.staticBlockers.begin(), prep.staticBlockers.end(),
+                      [](const BlockingReason& a, const BlockingReason& b) {
+                          if (a.candidateCount != b.candidateCount) {
+                              return a.candidateCount > b.candidateCount;
+                          }
+                          return a.code < b.code;
+                      });
+            problem.targets.push_back(std::move(prep));
+        };
 
         const int maxStart = problem.periodsPerDay - prep.sessionPeriods + 1;
         for (int weekday = 1; weekday <= 7; ++weekday) {
             for (int start = 1; start <= maxStart; ++start) {
-                if (cancellation.isCancellationRequested()) {
-                    problem.cancelled = true;
+                if (shouldAbort()) {
+                    finalizePrep();
                     return problem;
                 }
 
@@ -544,7 +585,12 @@ PreparedProblem CandidateGenerator::prepare(const ScheduleContext& context,
                 if (slotBlockedByExisting) continue;
 
                 // Check each classroom in deterministic (code, id) order.
+                std::size_t roomTick = 0;
                 for (std::size_t rIdx : sortedClassroomIndices) {
+                    if ((deadline.has_value() || (++roomTick % 16U) == 0U) && shouldAbort()) {
+                        finalizePrep();
+                        return problem;
+                    }
                     const Classroom& room = context.classrooms[rIdx];
                     bool staticRoomRejected = false;
                     if (room.data().capacity < prep.studentCount) {
@@ -605,6 +651,10 @@ PreparedProblem CandidateGenerator::prepare(const ScheduleContext& context,
                     // Delegate static single-entry verification to shared IConflictChecker.
                     ProposedEntry candidate{0, prep.courseId, room.id(), slot};
                     ValidationReport report = checker.checkEntry(context, candidate, {}, std::nullopt);
+                    if (shouldAbort()) {
+                        finalizePrep();
+                        return problem;
+                    }
                     if (!report.ok()) {
                         for (const auto& issue : report.issues) {
                             recordBlocker(blockerMap, classifyCheckerIssue(issue), 1, issue);
@@ -633,19 +683,7 @@ PreparedProblem CandidateGenerator::prepare(const ScheduleContext& context,
                           {prep.courseId}));
         }
 
-        prep.distinctValidSlotCount = distinctSlots.size();
-        for (auto& [code, blocker] : blockerMap) {
-            prep.staticBlockers.push_back(std::move(blocker));
-        }
-        std::sort(prep.staticBlockers.begin(), prep.staticBlockers.end(),
-                  [](const BlockingReason& a, const BlockingReason& b) {
-                      if (a.candidateCount != b.candidateCount) {
-                          return a.candidateCount > b.candidateCount;
-                      }
-                      return a.code < b.code;
-                  });
-
-        problem.targets.push_back(std::move(prep));
+        finalizePrep();
     }
 
     return problem;

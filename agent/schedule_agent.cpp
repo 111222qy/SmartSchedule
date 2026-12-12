@@ -210,9 +210,14 @@ Result<PlanResult> ScheduleAgent::generatePlan(const ScheduleContext& context,
                        std::chrono::steady_clock::now() - startTime)
                 .count();
         };
+        std::optional<std::chrono::steady_clock::time_point> deadline;
+        if (request.budget.maxElapsedMs.has_value() && *request.budget.maxElapsedMs > 0) {
+            deadline = startTime + std::chrono::milliseconds(*request.budget.maxElapsedMs);
+        }
 
         CandidateGenerator generator;
-        PreparedProblem problem = generator.prepare(context, request, checker_, cancellation);
+        PreparedProblem problem = generator.prepare(
+            context, request, checker_, cancellation, deadline);
 
         if (problem.cancelled) {
             PlanResult cancelled;
@@ -229,6 +234,79 @@ Result<PlanResult> ScheduleAgent::generatePlan(const ScheduleContext& context,
             invalid.inputIssues = std::move(problem.inputIssues);
             invalid.statistics = SearchStatistics{0, elapsedMsNow(), false, false};
             return Result<PlanResult>::success(std::move(invalid));
+        }
+
+        if (problem.timedOut) {
+            const std::int64_t elapsed = elapsedMsNow();
+            SchedulePlan plan;
+            plan.baseContext = context;
+            plan.request = request;
+            plan.resultStatus = PlanStatus::BudgetExceeded;
+            plan.terminationReason = TerminationReason::TimeLimit;
+            plan.statistics = SearchStatistics{0, elapsed, false, false};
+            plan.algorithmVersion = kAlgorithmVersion;
+            plan.contractVersion = 1;
+
+            std::map<EntityId, std::size_t> preparedById;
+            for (std::size_t i = 0; i < problem.targets.size(); ++i) {
+                preparedById[problem.targets[i].courseId] = i;
+            }
+            std::map<EntityId, int> existingSessions;
+            for (const auto& entry : context.currentEntries) {
+                ++existingSessions[entry.data().courseId];
+            }
+            int remainingTotalPeriods = 0;
+            for (EntityId courseId : request.targetCourseIds) {
+                int remainingPeriodsForCourse = 0;
+                std::vector<BlockingReason> blockers;
+                const auto pIt = preparedById.find(courseId);
+                if (pIt != preparedById.end()) {
+                    const auto& t = problem.targets[pIt->second];
+                    remainingPeriodsForCourse = std::max(0, t.remainingSessions) * t.sessionPeriods;
+                    blockers = t.staticBlockers;
+                } else {
+                    for (const auto& c : context.courses) {
+                        if (c.id() == courseId) {
+                            const int remSessions = std::max(0, c.sessionsPerWeek() - existingSessions[courseId]);
+                            remainingPeriodsForCourse = remSessions * c.data().sessionPeriods;
+                            break;
+                        }
+                    }
+                }
+                if (remainingPeriodsForCourse <= 0) continue;
+                remainingTotalPeriods += remainingPeriodsForCourse;
+
+                UnscheduledItem item;
+                item.courseId = courseId;
+                item.remainingWeeklyPeriods = remainingPeriodsForCourse;
+                item.blockers = std::move(blockers);
+                BlockingReason limitBlocker;
+                limitBlocker.code = "SearchLimit";
+                limitBlocker.candidateCount = 1;
+                ConstraintIssue issue;
+                issue.constraintCode = "BUDGET";
+                issue.type = "SearchLimit";
+                issue.message = "Candidate preparation reached maxElapsedMs wall-clock limit before completing enumeration.";
+                issue.courseIds = {courseId};
+                limitBlocker.examples.push_back(std::move(issue));
+                item.blockers.push_back(std::move(limitBlocker));
+                plan.unscheduled.push_back(std::move(item));
+            }
+            plan.explanation.notes.push_back(
+                "Status=BudgetExceeded, Termination=TimeLimit, NodesVisited=0, CompleteSearch=false, OptimalityProven=false.");
+            plan.explanation.notes.push_back(
+                "Candidate preparation exceeded maxElapsedMs wall-clock budget; search did not complete and infeasibility is NOT proven.");
+
+            if (progress) {
+                progress(SearchProgress{0, 0, remainingTotalPeriods});
+            }
+
+            PlanResult timedOutResult;
+            timedOutResult.resultStatus = PlanStatus::BudgetExceeded;
+            timedOutResult.terminationReason = TerminationReason::TimeLimit;
+            timedOutResult.statistics = plan.statistics;
+            timedOutResult.plan = std::move(plan);
+            return Result<PlanResult>::success(std::move(timedOutResult));
         }
 
         // Fast path: all target courses already satisfy their weekly periods.
@@ -351,8 +429,7 @@ Result<PlanResult> ScheduleAgent::generatePlan(const ScheduleContext& context,
                 stopReason = TerminationReason::NodeLimit;
                 return false;
             }
-            if (request.budget.maxElapsedMs.has_value() &&
-                elapsedMsNow() >= *request.budget.maxElapsedMs) {
+            if (deadline.has_value() && std::chrono::steady_clock::now() >= *deadline) {
                 stopped = true;
                 stopReason = TerminationReason::TimeLimit;
                 return false;
@@ -417,7 +494,7 @@ Result<PlanResult> ScheduleAgent::generatePlan(const ScheduleContext& context,
                 if (static_cast<std::int64_t>(opt.staticIndex) <= minStatic) {
                     continue;
                 }
-                if ((++checkedCount % 32U) == 0U && !checkBudgetAndCancel()) {
+                if ((deadline.has_value() || (++checkedCount % 16U) == 0U) && !checkBudgetAndCancel()) {
                     return;
                 }
 
@@ -438,6 +515,9 @@ Result<PlanResult> ScheduleAgent::generatePlan(const ScheduleContext& context,
                     opt.classroomId,
                     opt.slot};
                 ValidationReport report = checker_.checkEntry(context, proposed, currentAdditions, std::nullopt);
+                if (!checkBudgetAndCancel()) {
+                    return;
+                }
                 if (!report.ok()) {
                     for (const auto& issue : report.issues) {
                         const std::string code = issue.type.empty()

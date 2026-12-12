@@ -3,8 +3,10 @@
 #include "domain/conflict_checker.h"
 #include "domain/planning.h"
 
+#include <chrono>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -50,6 +52,7 @@ struct TargetCoursePrep {
 struct PreparedProblem {
     ValidationReport inputIssues;
     bool cancelled = false;
+    bool timedOut = false;
     int totalWeeks = 0;
     int periodsPerDay = 0;
 
@@ -80,10 +83,12 @@ class CandidateGenerator {
 public:
     static constexpr std::size_t kMaxExamplesPerBlocker = 5;
 
-    PreparedProblem prepare(const ScheduleContext& context,
-                            const PlanningRequest& request,
-                            const IConflictChecker& checker,
-                            const CancellationToken& cancellation) const;
+    PreparedProblem prepare(
+        const ScheduleContext& context,
+        const PlanningRequest& request,
+        const IConflictChecker& checker,
+        const CancellationToken& cancellation,
+        std::optional<std::chrono::steady_clock::time_point> deadline = std::nullopt) const;
 };
 
 }  // namespace smartschedule
