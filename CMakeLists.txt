@@ -32,7 +32,7 @@ ss_warnings(ss_domain)
 # B supplies the agent implementation without changing the public port.
 add_library(ss_agent INTERFACE)
 target_link_libraries(ss_agent INTERFACE ss_domain)
-add_library(ss_application STATIC application/baseline_preview.cpp)
+add_library(ss_application STATIC application/baseline_preview.cpp application/services.cpp)
 target_link_libraries(ss_application PUBLIC ss_domain ss_agent)
 ss_warnings(ss_application)
 
@@ -65,6 +65,11 @@ if(BUILD_TESTING)
     target_link_libraries(sqlite_repository_tests PRIVATE ss_sqlite)
     ss_warnings(sqlite_repository_tests)
     add_test(NAME sqlite_repository_tests COMMAND sqlite_repository_tests)
+
+    add_executable(services_tests tests/application/services_tests.cpp)
+    target_link_libraries(services_tests PRIVATE ss_application ss_sqlite)
+    ss_warnings(services_tests)
+    add_test(NAME services_tests COMMAND services_tests)
 endif()
 
 if(SMARTSCHEDULE_BUILD_DESKTOP)
