@@ -97,6 +97,8 @@ struct PlanPreview {
     PlanResult result;
     std::optional<PlanId> planId;
     bool stale = false;
+    PlanLifecycle lifecycle = PlanLifecycle::Draft;
+    std::optional<CommitReceipt> receipt;
 };
 struct SearchProgress {
     std::int64_t nodesVisited = 0;

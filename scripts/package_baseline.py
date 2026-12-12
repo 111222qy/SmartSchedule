@@ -18,7 +18,7 @@ def main() -> None:
     roots = [
         "Agent.md", ".gitignore", ".gitattributes", "README.md", "CMakeLists.txt", "agent", "app",
         "application", "domain", "infrastructure", "resources", "third_party",
-        "docs", "scripts", "team-tasks", "tests", "csrc", "ctests", "include",
+        "docs", "scripts", "team-tasks", "tests", "tools", "csrc", "ctests", "include",
     ]
     paths: list[Path] = []
     for name in roots:
@@ -30,12 +30,12 @@ def main() -> None:
     )
     content = {p.relative_to(root).as_posix(): p.read_bytes() for p in paths}
     manifest = {
-        "name": "SmartSchedule leader baseline v1",
-        "scope": "Model, ports, SQLite initialization and read-only desktop preview; A/B business implementation pending",
+        "name": "SmartSchedule integrated desktop 0.2.0",
+        "scope": "Catalog/manual scheduling, SQLite persistence, local agent, background preview/confirm and installer",
         "files": [{"path": name, "sha256": digest(data)} for name, data in content.items()],
     }
     manifest_data = json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8")
-    archive = output / "SmartSchedule-baseline-source.zip"
+    archive = output / "SmartSchedule-source.zip"
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as package:
         for name, data in content.items():
             package.writestr(name, data)
@@ -44,8 +44,8 @@ def main() -> None:
         assert package.testzip() is None, "Source archive CRC verification failed"
         for entry in manifest["files"]:
             assert digest(package.read(entry["path"])) == entry["sha256"]
-    (output / "SmartSchedule-baseline-source.manifest.json").write_bytes(manifest_data)
-    (output / "SmartSchedule-baseline-source.sha256").write_text(
+    (output / "SmartSchedule-source.manifest.json").write_bytes(manifest_data)
+    (output / "SmartSchedule-source.sha256").write_text(
         digest(archive.read_bytes()) + "  " + archive.name + "\n", encoding="ascii"
     )
     print(f"Packaged and verified {len(content)} source/design files: {archive}")

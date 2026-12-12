@@ -128,12 +128,21 @@ package "infrastructure" {
 package "app" {
     class MainWindow
     class TimetableView
-    class PlanPreviewDialog
+    class PlanningWindow
+    class PlanningTask {
+        +generate(request) : bool
+        +confirm(id, revision) : bool
+        +cancel()
+        +take() : optional<PlanningOutcome>
+        +close()
+    }
     MainWindow --> CatalogService
     MainWindow --> ScheduleService
-    MainWindow --> PlanningService
     MainWindow *-- TimetableView
-    MainWindow *-- PlanPreviewDialog
+    MainWindow ..> PlanningWindow : opens modal
+    PlanningWindow *-- PlanningTask
+    PlanningTask --> PlanningService : worker thread
+    PlanningTask ..> SQLiteScheduleRepository : creates in worker
 }
 note bottom of ScheduleEntry
   周次继承所属 Course。

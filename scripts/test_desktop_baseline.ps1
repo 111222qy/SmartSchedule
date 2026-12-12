@@ -28,7 +28,9 @@ try {
     $result = Get-Content -LiteralPath $resultPath -Raw | ConvertFrom-Json
     if (-not $result.frameRendered -or -not $result.backgroundLoaded -or $result.loadedEntries -ne 4 `
         -or -not $result.weekNavigationPassed -or -not $result.scrollPassed `
-        -or -not $result.exportPassed -or $result.groups -lt 2) {
+        -or -not $result.exportPassed -or $result.groups -lt 2 -or -not $result.groupSwitchPassed `
+        -or -not $result.planningPreviewPopulated -or -not $result.generationPreservedSchedule `
+        -or -not $result.confirmationSaved -or $result.schemaVersion -ne 1) {
         throw 'Desktop did not initialize the expected view, database or export'
     }
     $csvPath = Join-Path $smokeDirectory 'smoke-export.csv'

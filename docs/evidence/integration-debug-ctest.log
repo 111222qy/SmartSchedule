@@ -1,0 +1,224 @@
+Start testing: Dec 13 00:29 中国标准时间
+----------------------------------------------------------
+1/7 Testing: baseline_tests
+1/7 Test: baseline_tests
+Command: "S:/SmartSchedule/build/integrated-debug/baseline_tests.exe"
+Directory: S:/SmartSchedule/build/integrated-debug
+"baseline_tests" start time: Dec 13 00:29 中国标准时间
+Output:
+----------------------------------------------------------
+PASS date_and_semester_boundaries
+PASS absolute_week_parity_and_time_overlap
+PASS entity_validation_and_ownership
+PASS domain_to_week_view_pipeline
+PASS thread_cancellation_and_public_contracts
+PASS real_sqlite_initialization_and_reopen
+PASS unsupported_database_preservation
+PASS sqlite_transaction_rollback
+PASS missing_version_one_tables_rejected
+SQLite 3.51.1; 9/9 baseline checks passed
+<end of output>
+Test time =   0.13 sec
+----------------------------------------------------------
+Test Passed.
+"baseline_tests" end time: Dec 13 00:29 中国标准时间
+"baseline_tests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+2/7 Testing: conflict_checker_tests
+2/7 Test: conflict_checker_tests
+Command: "S:/SmartSchedule/build/integrated-debug/conflict_checker_tests.exe"
+Directory: S:/SmartSchedule/build/integrated-debug
+"conflict_checker_tests" start time: Dec 13 00:29 中国标准时间
+Output:
+----------------------------------------------------------
+conflict checker tests passed
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"conflict_checker_tests" end time: Dec 13 00:29 中国标准时间
+"conflict_checker_tests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+3/7 Testing: sqlite_repository_tests
+3/7 Test: sqlite_repository_tests
+Command: "S:/SmartSchedule/build/integrated-debug/sqlite_repository_tests.exe"
+Directory: S:/SmartSchedule/build/integrated-debug
+"sqlite_repository_tests" start time: Dec 13 00:29 中国标准时间
+Output:
+----------------------------------------------------------
+PASS unconfigured_database_returns_empty_context
+PASS configuration_creates_first_revision
+PASS catalog_crud_tracks_revision_and_codes
+PASS validator_rejection_rolls_back
+PASS foreign_keys_protect_referenced_rows
+PASS unavailability_round_trip
+PASS draft_snapshot_round_trip
+PASS blank_algorithm_version_is_rejected
+PASS request_time_limit_round_trip
+PASS tampered_draft_is_rejected
+PASS commit_applies_entries_once
+PASS changed_catalog_marks_plan_stale
+PASS rejected_draft_keeps_schedule
+PASS non_executable_results_are_not_stored
+PASS production_checker_agrees_with_storage
+SQLite 3.51.1; 15/15 repository checks passed
+<end of output>
+Test time =   1.09 sec
+----------------------------------------------------------
+Test Passed.
+"sqlite_repository_tests" end time: Dec 13 00:29 中国标准时间
+"sqlite_repository_tests" time elapsed: 00:00:01
+----------------------------------------------------------
+
+4/7 Testing: services_tests
+4/7 Test: services_tests
+Command: "S:/SmartSchedule/build/integrated-debug/services_tests.exe"
+Directory: S:/SmartSchedule/build/integrated-debug
+"services_tests" start time: Dec 13 00:29 中国标准时间
+Output:
+----------------------------------------------------------
+PASS unconfigured_services_report_not_configured
+PASS catalog_service_revalidates_schedule
+PASS schedule_service_allows_partial_only
+PASS schedule_service_blocks_clashes
+PASS week_view_filters_and_sorts
+PASS week_export_escapes_csv
+PASS schedule_service_enforces_session_length
+PASS services_propagate_stale_revisions
+SQLite 3.51.1; 8/8 service checks passed
+<end of output>
+Test time =   0.59 sec
+----------------------------------------------------------
+Test Passed.
+"services_tests" end time: Dec 13 00:29 中国标准时间
+"services_tests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+5/7 Testing: agent_tests
+5/7 Test: agent_tests
+Command: "S:/SmartSchedule/build/integrated-debug/agent_tests.exe"
+Directory: S:/SmartSchedule/build/integrated-debug
+"agent_tests" start time: Dec 13 00:29 中国标准时间
+Output:
+----------------------------------------------------------
+[PASS] BB_01_Perception_InvalidInput
+  Input:    Unconfigured semester / empty targetCourseIds / duplicate targets
+  Expected: PlanStatus::InvalidInput + TerminationReason::Precheck + no plan
+  Actual:   InvalidInput returned cleanly for unconfigured, empty targets, and duplicate targets
+[PASS] BB_02_Boundary_SlotsWeightsWeeks
+  Input:    cap==studentCount(45), weekday=7, period=13..14, weights 0/10, -1/11, maxNodes=0, weekTo>totalWeeks
+  Expected: Valid extremes Complete; invalid boundaries InvalidInput
+  Actual:   Boundary values (cap==count, weekday=7, period=13..14, weights 0/10, out-of-range rejections) passed
+[PASS] BB_03_ExistingOverQuota
+  Input:    Course weeklyPeriods=2 with 2 existing 2-period entries under permissive double
+  Expected: PlanStatus::InvalidInput (H09 over-scheduled)
+  Actual:   Over-scheduled existing schedule rejected with InvalidInput
+[PASS] CHK_01_CheckerDoublePropagation
+  Input:    Injected FailValidateContext, RejectSpecificEntry, FailValidatePlan, ThrowOnCheckEntry
+  Expected: InvalidInput / fallback slot / InternalError / caught exception
+  Actual:   validateContext, checkEntry, validatePlan, and exception propagation verified via IConflictChecker double
+[PASS] AG01_SmallFeasibleAndExhaustiveOracle
+  Input:    2 courses (3 sessions), 2 rooms, 8 slots; verified by independent oracle & brute-force solver
+  Expected: Complete, optimalityProven=true, totalPenalty == exhaustive optimum
+  Actual:   Complete (3 entries), totalPenalty=540 == exhaustiveOptimum=540, nodes=163
+[PASS] AG02_ConflictsAndLocalizedBlockers
+  Input:    1 slot occupied by C01; C02(same teacher), C03(same group), C04(same room)
+  Expected: Infeasible with TeacherOverlap, GroupOverlap, RoomOverlap examples
+  Actual:   TeacherOverlap, GroupOverlap, and RoomOverlap individually localized with evidence
+[PASS] AG03_WeekParityCoexistence
+  Input:    C01(Odd 1..18) existing at (2,1..2,R01); C02(Even 1..18) vs C03(Odd 3..17)
+  Expected: C02 Complete (coexists); C03 Infeasible (collides)
+  Actual:   Odd+Even coexisted cleanly; Odd+Odd overlapping weeks rejected as Infeasible
+[PASS] AG04_CapacityAndTypeInfeasible
+  Input:    Group size=60, Course Lab; Rooms: General(40), Lab(50)
+  Expected: Infeasible + Precheck with NoCapacityMatch & NoRoomTypeMatch
+  Actual:   Infeasible+Precheck with NoCapacityMatch and NoRoomTypeMatch evidence
+[PASS] AG05_MRVBacktrackingAndPartialExhausted
+  Input:    Coupled 2-course backtracking + 3-course into 2-slot pigeonhole
+  Expected: 2-course Complete; 3-course Partial(2/3) + Exhausted (completeSearch=true)
+  Actual:   MRV/backtracking solved constrained coupling; 3-into-2 pigeonhole proved Partial+Exhausted
+[PASS] AG06_TinyNodeBudgetNoFalseInfeasible
+  Input:    Large space with maxNodes=3 and maxNodes=1
+  Expected: maxNodes=3 -> Partial+NodeLimit; maxNodes=1 -> BudgetExceeded+NodeLimit
+  Actual:   NodeLimit=3->Partial, NodeLimit=1->BudgetExceeded; completeSearch=false (no false Infeasible)
+[PASS] AG07_RepeatedRunDeterminism
+  Input:    Same context & maxNodes=200 (maxElapsedMs=nullopt) run twice
+  Expected: Bit-for-bit identical entries, score, stats, and explanation
+  Actual:   Repeated runs produced identical nodesVisited, entries, scores, and DecisionExplanation
+[PASS] AG08_IncrementalCompletionAndZeroRemaining
+  Input:    Course 4p/wk with 1 existing 2p entry + BaselinePreviewService::exampleContext()
+  Expected: Adds only 1 entry; exampleContext returns 0-entry Complete
+  Actual:   Partial existing course added exactly 1 remaining session; full exampleContext returned 0-entry Complete
+[PASS] AG11_SoftScoringWeightsAndDelta
+  Input:    Toggle latePeriods vs spareCapacity weights + 5-metric hand-verifiable fixture
+  Expected: Preference shifts chosen slot; all 5 metrics & delta match independent oracle
+  Actual:   Weight preference switched optimal slot cleanly; all 5 score components + delta matched independent oracle
+[PASS] AG12_MultithreadedCancellation
+  Input:    Cancel via ProgressCallback on worker thread + pre-cancelled token
+  Expected: Cancelled + UserCancelled + nullopt plan, no crash
+  Actual:   Worker-thread cancellation via ProgressCallback and pre-cancelled token returned Cancelled cleanly
+[PASS] WB_01_WhiteBoxPathsAndTimeLimit
+  Input:    maxElapsedMs=1 TimeLimit path + multi-fault CandidateGenerator::prepare
+  Expected: TimeLimit recorded cleanly; all perception faults accumulated
+  Actual:   TimeLimit, multi-fault prepare, and Phase-2 Partial+Exhausted path verified
+[PASS] R2_PrepareWallClockBudget
+  Input:    200 classrooms x 7x14 slots with maxElapsedMs=15 and slow validateContext with maxElapsedMs=10
+  Expected: BudgetExceeded + TimeLimit within budget (nodesVisited=0), early loop abort + SearchLimit blocker
+  Actual:   200-room prepare aborted in 15ms (74 checkEntry calls) with BudgetExceeded/TimeLimit; slow validateContext also halted at TimeLimit
+
+Agent module tests: 16/16 passed.
+NOTE: Integration tests requiring Member A's ConflictChecker, SQLiteScheduleRepository, PlanningService, and UI (AG09, AG10, DB persistence, UI confirm/reject) are NOT simulated as passing and remain pending integration with Member A.
+<end of output>
+Test time =   0.42 sec
+----------------------------------------------------------
+Test Passed.
+"agent_tests" end time: Dec 13 00:29 中国标准时间
+"agent_tests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+6/7 Testing: planning_tests
+6/7 Test: planning_tests
+Command: "S:/SmartSchedule/build/integrated-debug/planning_tests.exe"
+Directory: S:/SmartSchedule/build/integrated-debug
+"planning_tests" start time: Dec 13 00:29 中国标准时间
+Output:
+----------------------------------------------------------
+PASS generate_preview_confirm_reopen_idempotence
+PASS stale_context_no_formal_writes
+PASS second_insert_failure_rolls_back_and_retries
+PASS incomplete_rejected_and_not_executable
+PASS invalid_cancelled_and_null_budget
+PASS untrusted_agent_context_score_entries_request
+PASS persisted_plan_revalidated_inside_transaction
+PASS worker_connection_task_ids_and_confirm
+PASS worker_unclaimed_draft_and_cancellation
+PASS worker_exception_and_repeated_close
+PASS close_during_generation_and_confirmation
+11/11 integration checks passed
+<end of output>
+Test time =   0.83 sec
+----------------------------------------------------------
+Test Passed.
+"planning_tests" end time: Dec 13 00:29 中国标准时间
+"planning_tests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+7/7 Testing: legacy_c_tests
+7/7 Test: legacy_c_tests
+Command: "S:/SmartSchedule/build/integrated-debug/schedule_tests.exe"
+Directory: S:/SmartSchedule/build/integrated-debug
+"legacy_c_tests" start time: Dec 13 00:29 中国标准时间
+Output:
+----------------------------------------------------------
+all SmartSchedule C tests passed
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"legacy_c_tests" end time: Dec 13 00:29 中国标准时间
+"legacy_c_tests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Dec 13 00:29 中国标准时间

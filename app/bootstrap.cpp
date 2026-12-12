@@ -125,6 +125,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
         }
     }
     LocalFree(argv);
+    // This test confirms a plan; never default to the user's normal database.
+    if (smoke && (databasePath.empty() || resultPath.empty() || !seedDemo)) return 2;
     try {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         ComRuntime com;

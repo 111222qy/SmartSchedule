@@ -2,6 +2,7 @@
 
 #include "app/text.h"
 #include "app/ui/editors.h"
+#include "app/ui/planning_dialog.h"
 #include <windowsx.h>
 
 #include <algorithm>
@@ -22,6 +23,8 @@ enum : UINT {
     kMenuManageEntries,
     kMenuExport,
     kMenuHelp,
+    kMenuPlan,
+    kMenuSavedPlan,
     kMenuGroupBase = 3000
 };
 
@@ -101,7 +104,9 @@ void MainWindow::showHelp() {
     const std::wstring text =
         L"课表窗口：箭头切换周次，滚轮滚动，点空白格子新增安排，点课程卡片管理安排。\n\n"
         L"资料菜单：学期设置、教师、班级、教室、课程管理。所有数据保存在 SQLite 数据库中。\n\n"
-        L"排课菜单：新增安排、安排管理、导出本周 CSV。\n\n"
+        L"排课菜单：新增安排、安排管理、智能补排、查看已存方案、导出本周 CSV。\n\n"
+        L"智能补排保留已有安排，后台生成候选并显示评分和解释；仅完整且未过期的方案可以确认保存。"
+        L"取消搜索或关闭预览会放弃未确认的方案；已经确认保存的结果会保留。\n\n"
         L"冲突会以 H03（教师）、H04（班级）、H05（教室）、H07（容量/类型）、H08（不可用时间）、"
         L"H09（周课时）等编号提示，被拒绝的修改不会写入数据库。";
     MessageBoxW(hwnd_, text.c_str(), L"使用说明", MB_OK | MB_ICONINFORMATION);
@@ -126,6 +131,8 @@ void MainWindow::buildMenu() {
     HMENU schedule = CreatePopupMenu();
     AppendMenuW(schedule, MF_STRING, kMenuAddEntry, L"新增安排(&A)…");
     AppendMenuW(schedule, MF_STRING, kMenuManageEntries, L"安排管理(&M)…");
+    AppendMenuW(schedule, MF_STRING, kMenuPlan, L"智能补排(&P)…");
+    AppendMenuW(schedule, MF_STRING, kMenuSavedPlan, L"查看已存方案(&V)…");
     AppendMenuW(schedule, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(schedule, MF_STRING, kMenuExport, L"导出本周课表(&E)…");
     AppendMenuW(bar, MF_POPUP, reinterpret_cast<UINT_PTR>(schedule), L"排课(&S)");
@@ -237,12 +244,19 @@ void MainWindow::finishSmokeTest() {
         refreshWeekData(false);
     }
 
+    const auto planning = testPlanningUi(hwnd_, session_);
+    reloadAll();
     const bool success = view_.frameRendered() && view_.backgroundLoaded() && weekNavigationPassed &&
-                         scrollPassed && !session_.context().groups.empty() && exportPassed;
+                         scrollPassed && groupSwitchPassed && !session_.context().groups.empty() && exportPassed &&
+                         planning.previewPopulated && planning.generationPreservedSchedule && planning.confirmationSaved;
     exitCode_ = success ? 0 : 1;
     if (!resultPath_.empty()) {
         std::ofstream output(resultPath_);
-        output << "{\"schemaVersion\":2,\"frameRendered\":" << (view_.frameRendered() ? "true" : "false")
+        output << "{\"smokeFormatVersion\":3,\"schemaVersion\":" << session_.repository().database().schemaVersion()
+               << ",\"planningPreviewPopulated\":" << (planning.previewPopulated ? "true" : "false")
+               << ",\"generationPreservedSchedule\":" << (planning.generationPreservedSchedule ? "true" : "false")
+               << ",\"confirmationSaved\":" << (planning.confirmationSaved ? "true" : "false")
+               << ",\"frameRendered\":" << (view_.frameRendered() ? "true" : "false")
                << ",\"backgroundLoaded\":" << (view_.backgroundLoaded() ? "true" : "false")
                << ",\"loadedEntries\":" << loadedEntries << ",\"activeWeekEntries\":" << activeEntries
                << ",\"weekNavigationPassed\":" << (weekNavigationPassed ? "true" : "false")
@@ -337,6 +351,8 @@ LRESULT MainWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) {
         case kMenuManageEntries: manageEntries(hwnd_, session_); reloadAll(); return 0;
         case kMenuExport: exportWeekCsv(hwnd_, session_, state_.viewWeek); return 0;
         case kMenuHelp: showHelp(); return 0;
+        case kMenuPlan: showPlanning(hwnd_, session_); reloadAll(); return 0;
+        case kMenuSavedPlan: showSavedPlanning(hwnd_, session_); reloadAll(); return 0;
         default: return 0;
         }
     }

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(SmartSchedule VERSION 0.1.0 LANGUAGES C CXX)
+project(SmartSchedule VERSION 0.2.0 LANGUAGES C CXX)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -36,7 +36,7 @@ add_library(ss_agent STATIC
     agent/schedule_agent.cpp)
 target_link_libraries(ss_agent PUBLIC ss_domain)
 ss_warnings(ss_agent)
-add_library(ss_application STATIC application/baseline_preview.cpp application/services.cpp)
+add_library(ss_application STATIC application/baseline_preview.cpp application/services.cpp application/planning_service.cpp)
 target_link_libraries(ss_application PUBLIC ss_domain ss_agent)
 ss_warnings(ss_application)
 
@@ -52,6 +52,11 @@ add_library(ss_sqlite STATIC infrastructure/sqlite/database_connection.cpp
 target_link_libraries(ss_sqlite PUBLIC ss_domain sqlite3_vendor)
 target_include_directories(ss_sqlite PRIVATE "${PROJECT_BINARY_DIR}/generated")
 ss_warnings(ss_sqlite)
+
+find_package(Threads REQUIRED)
+add_library(ss_planning_task STATIC app/planning_task.cpp)
+target_link_libraries(ss_planning_task PUBLIC ss_application Threads::Threads)
+ss_warnings(ss_planning_task)
 
 # dbdump prints table sizes, the schema version and the current revision of a
 # database file, so reports can quote real numbers without external tooling.
@@ -90,6 +95,12 @@ if(BUILD_TESTING)
     target_link_libraries(agent_tests PRIVATE ss_application)
     ss_warnings(agent_tests)
     add_test(NAME agent_tests COMMAND agent_tests)
+
+    add_executable(planning_tests tests/integration/planning_tests.cpp)
+    target_link_libraries(planning_tests PRIVATE ss_planning_task ss_sqlite)
+    ss_warnings(planning_tests)
+    add_test(NAME planning_tests COMMAND planning_tests)
+    set_tests_properties(planning_tests PROPERTIES TIMEOUT 45)
 endif()
 
 if(SMARTSCHEDULE_BUILD_DESKTOP)
@@ -97,9 +108,9 @@ if(SMARTSCHEDULE_BUILD_DESKTOP)
         message(FATAL_ERROR "The desktop requires Windows. Set SMARTSCHEDULE_BUILD_DESKTOP=OFF for core tests.")
     endif()
     add_executable(SmartScheduleApp WIN32 app/bootstrap.cpp app/main_window.cpp app/session.cpp
-        app/text.cpp app/ui/dialogs.cpp app/ui/editors.cpp
+        app/text.cpp app/ui/dialogs.cpp app/ui/editors.cpp app/ui/planning_dialog.cpp
         app/preview/timetable_view.cpp app/preview/view_data.cpp)
-    target_link_libraries(SmartScheduleApp PRIVATE ss_application ss_sqlite
+    target_link_libraries(SmartScheduleApp PRIVATE ss_application ss_sqlite ss_planning_task
         d2d1 dwrite windowscodecs ole32 shell32 uuid user32 gdi32 comctl32 comdlg32)
     target_compile_definitions(SmartScheduleApp PRIVATE UNICODE _UNICODE NOMINMAX _WIN32_WINNT=0x0A00)
     if(MINGW)
@@ -135,7 +146,7 @@ if(SMARTSCHEDULE_BUILD_LEGACY_C)
     endif()
 endif()
 
-# Baseline ZIP is for development handoff; the final installer remains a later milestone.
+# CPack provides the portable ZIP; package_installer.ps1 builds the user installer.
 set(CPACK_GENERATOR ZIP)
-set(CPACK_PACKAGE_FILE_NAME "SmartSchedule-baseline-${PROJECT_VERSION}-win64")
+set(CPACK_PACKAGE_FILE_NAME "SmartSchedule-${PROJECT_VERSION}-win64")
 include(CPack)

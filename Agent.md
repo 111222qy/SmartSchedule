@@ -1,10 +1,10 @@
 # SmartSchedule 新会话工作交接
 
-更新时间：2026-12-11
+更新时间：2026-12-13
 
 工作目录：`S:\SmartSchedule`
 
-最新进展见第 13 节：用户已授权将组长的 C++ 可构建基线提交并推送到 main。第 8—12 节保留此前阶段记录，不要再次从零提案或把已创建的文件当成缺失。
+最新进展见第 14 节：A/B 已完成本地集成与自动化验收。第 6—13 节保留此前阶段记录，不要再次从零设计，也不要把历史“尚未实现”的描述当作当前状态。
 
 ## 1. 项目目标
 
@@ -291,3 +291,13 @@ docs/uml/schedule-sequence.puml
 本轮开始 fetch 后 origin/main 仍为 4405ee4，本地 main 47739d8 落后 6 个提交。远程差异主要为 .gitignore 的 IDE/助手目录忽略规则与个人练习文件，必须保留。正式发布使用包含本节的 Git 提交号作为共同基线；具体散列和推送成功与否以实际 Git 操作结果为准。
 
 工作区任务书文件已由用户改名：A 对应 szm-桌面端与数据库任务书.md，B 对应 lhy-智能体与测试任务书.md，保留这些文件名。组员接手指南补充显式克隆 main 的方法，因为远程默认分支仍为 szm；本次不改变 GitHub 默认分支设置，也不替用户发送组员通知。
+
+## 14. 2026-12-13 业务集成与验收
+
+用户在 A/B 分支复核后要求开始下一步，授权保留历史合并两人实现、解决 CMake 冲突、补全 PlanningService 与后台生成/预览/确认/保存，并进行系统验收。工作在 `codex/integrate-scheduling` 完成，通过后快进本地 main。该授权不扩展为新的远程推送、变更默认分支或给组员发消息；此前“进行推送”针对初始基线，不据此自动推送本轮业务集成。
+
+已集成 A：a89599a（feature/ui-database）；B：4ea91de（memberB）。此前复核的时长校验、准备阶段时间预算、null 时限反序列化和算法版本丢失问题均已修复。新实现位于 `application/planning_service.cpp`、`app/planning_task.*`、`app/ui/planning_dialog.*`；PlanPreview 附加 lifecycle/receipt 展示字段，不改变数据库 schema v1 或快照 JSON 契约。工作线程独立建连接，UI 80ms 轮询值结果；关闭取消生成并清理候选，已开始的确认事务仍完成。只有完整且未过期草稿可确认，确认在写事务内重读与复核，重复确认返回原 receipt。
+
+实际 Debug/Release CTest 均 7/7（6 个 C++ 目标加旧 C 回归）；新增集成检查 11/11，原智能体测试 16/16。Debug/Release 真实 exe 自动冒烟均验证生成不写正式表、预览控件填充、确认新增、重载；已验证解压运行包与安装后的程序在系统 PATH 下完成同样流程。NSIS 在隔离目录实际安装、卸载，临时数据库散列保留。没有人工 UI 截图或干净机器验收，不把它们描述成已通过。
+
+详情和证据入口：`docs/integration-verification.md`。交付：`dist/SmartSchedule-0.2.0-setup.exe`、`SmartSchedule-0.2.0-win64.zip`、`SmartSchedule-source.zip`（含 tools/dbdump.cpp，附 manifest/SHA-256）。源码包用 `py -3 scripts/package_baseline.py` 重建。构建目录 `build/integrated-debug`、`build/integrated-release`；安装打包 `scripts/package_installer.ps1`，安装检查 `scripts/test_installer.ps1`。README、运行说明、接口、架构及 UML 已同步。不要重新实现已完成模块，也不要生成虚构报告、PPT、演示视频或贡献数据。

@@ -1,0 +1,34 @@
+-- Install configuration: "Release"
+-- Installing: S:\SmartSchedule\build\integrated-release\installer-stage/SmartScheduleApp.exe
+-- Up-to-date: S:\SmartSchedule\build\integrated-release\installer-stage/resources/background.jpg
+-- Up-to-date: S:\SmartSchedule\build\integrated-release\installer-stage/README.txt
+-- Up-to-date: S:\SmartSchedule\build\integrated-release\installer-stage/licenses/SQLite.txt
+Command line defined: "SS_STAGE=S:\SmartSchedule\build\integrated-release\installer-stage"
+Command line defined: "SS_OUTPUT=S:\SmartSchedule\dist\SmartSchedule-0.2.0-setup.exe"
+Processing script file: "S:\SmartSchedule\resources\installer.nsi" (ACP)
+
+Processed 1 file, writing output (amd64-unicode):
+
+Output: "S:\SmartSchedule\dist\SmartSchedule-0.2.0-setup.exe"
+Install: 2 pages (128 bytes), 1 section (2072 bytes), 157 instructions (4396 bytes), 93 strings (2206 bytes), 1 language table (230 bytes).
+Uninstall: 2 pages (192 bytes), 1 section (2072 bytes), 153 instructions (4284 bytes), 84 strings (1756 bytes), 1 language table (218 bytes).
+
+Using lzma (compress whole) compression.
+
+EXE header size:               50176 / 51200 bytes
+Install code:                          (9456 bytes)
+Install data:                          (6501496 bytes)
+Uninstall code+data:                   (9674 bytes)
+Compressed data:             1744058 / 6520626 bytes
+CRC (0x29BB365A):                  4 / 4 bytes
+
+Total size:                  1794238 / 6571830 bytes (27.3%)
+
+
+Algorithm : SHA256
+Hash      : 02F0EBE2173860CD3BBAF83279005AE0DF5EB03BC52399F6F145EDA6F3F0F8F6
+Path      : S:\SmartSchedule\dist\SmartSchedule-0.2.0-setup.exe
+
+
+
+Installer: S:\SmartSchedule\dist\SmartSchedule-0.2.0-setup.exe

@@ -1,0 +1,2 @@
+{"smokeFormatVersion":3,"schemaVersion":1,"planningPreviewPopulated":true,"generationPreservedSchedule":true,"confirmationSaved":true,"frameRendered":true,"backgroundLoaded":true,"loadedEntries":4,"activeWeekEntries":4,"weekNavigationPassed":true,"scrollPassed":true,"exportPassed":true,"groupSwitchPassed":true,"groups":2,"revision":16}
+PASS desktop initialization with system-only PATH; evidence: S:\SmartSchedule\build\integrated-debug\smoke-13ee0bc6a87d4570abfba980430a93d7

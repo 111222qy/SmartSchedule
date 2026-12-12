@@ -14,7 +14,7 @@ struct WeekSchedule {
     std::vector<ScheduleEntry> entries;
 };
 
-// Signatures are frozen; A implements catalog/schedule, A+B integrate planning.
+// Application use cases share the same repository and constraint contracts.
 class CatalogService {
 public:
     CatalogService(IScheduleRepository& repository, const IConflictChecker& checker);

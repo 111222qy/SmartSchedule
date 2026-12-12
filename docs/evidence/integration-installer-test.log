@@ -1,0 +1,3 @@
+{"smokeFormatVersion":3,"schemaVersion":1,"planningPreviewPopulated":true,"generationPreservedSchedule":true,"confirmationSaved":true,"frameRendered":true,"backgroundLoaded":true,"loadedEntries":4,"activeWeekEntries":4,"weekNavigationPassed":true,"scrollPassed":true,"exportPassed":true,"groupSwitchPassed":true,"groups":2,"revision":16}
+PASS desktop initialization with system-only PATH; evidence: S:\SmartSchedule\tmp\installer-test-a4fe747bd4d94e6da2edea2abacb9057\app\smoke-73f75ddb9dca4e22a8ccdf6bb8979ad2
+PASS isolated install, installed application scheduling smoke, uninstall and data preservation: S:\SmartSchedule\tmp\installer-test-a4fe747bd4d94e6da2edea2abacb9057

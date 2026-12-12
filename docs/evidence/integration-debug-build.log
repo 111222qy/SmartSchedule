@@ -1,0 +1,42 @@
+-- Configuring done (0.2s)
+-- Generating done (0.4s)
+-- Build files have been written to: S:/SmartSchedule/build/integrated-debug
+[  3%] Built target schedule
+[  9%] Built target ss_domain
+[ 13%] Built target sqlite3_vendor
+[ 17%] Built target smart_schedule_demo
+[ 21%] Built target schedule_tests
+[ 28%] Built target ss_agent
+[ 32%] Built target conflict_checker_tests
+[ 42%] Built target ss_sqlite
+[ 46%] Built target dbdump
+[ 53%] Built target ss_application
+[ 57%] Built target sqlite_repository_tests
+[ 61%] Built target ss_planning_task
+[ 65%] Built target services_tests
+[ 71%] Built target baseline_tests
+[ 76%] Built target agent_tests
+[ 80%] Built target planning_tests
+[ 82%] Building CXX object CMakeFiles/SmartScheduleApp.dir/app/ui/planning_dialog.cpp.obj
+[ 84%] Linking CXX executable SmartScheduleApp.exe
+[100%] Built target SmartScheduleApp
+Test project S:/SmartSchedule/build/integrated-debug
+    Start 1: baseline_tests
+1/7 Test #1: baseline_tests ...................   Passed    0.13 sec
+    Start 2: conflict_checker_tests
+2/7 Test #2: conflict_checker_tests ...........   Passed    0.03 sec
+    Start 3: sqlite_repository_tests
+3/7 Test #3: sqlite_repository_tests ..........   Passed    1.09 sec
+    Start 4: services_tests
+4/7 Test #4: services_tests ...................   Passed    0.59 sec
+    Start 5: agent_tests
+5/7 Test #5: agent_tests ......................   Passed    0.42 sec
+    Start 6: planning_tests
+6/7 Test #6: planning_tests ...................   Passed    0.83 sec
+    Start 7: legacy_c_tests
+7/7 Test #7: legacy_c_tests ...................   Passed    0.01 sec
+
+100% tests passed out of 7
+
+Total Test time (real) =   3.11 sec
+C++ baseline: S:\SmartSchedule\build\integrated-debug

@@ -9,11 +9,11 @@
 namespace smartschedule::desktop {
 
 Session::Session(const std::filesystem::path& databasePath)
-    : repository_(std::make_unique<SQLiteScheduleRepository>(databasePath)),
+    : databasePath_(databasePath), repository_(std::make_unique<SQLiteScheduleRepository>(databasePath)),
       checker_(),
       catalog_(*repository_, checker_),
       schedule_(*repository_, checker_) {
-    reload();
+    if (!reload()) throw std::runtime_error("Cannot load the schedule database; existing data was preserved");
 }
 
 void Session::adopt(ScheduleContext context) {

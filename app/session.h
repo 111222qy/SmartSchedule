@@ -32,10 +32,12 @@ public:
     bool exportWeek(int week, const std::filesystem::path& path);
 
     SQLiteScheduleRepository& repository() noexcept { return *repository_; }
+    const std::filesystem::path& databasePath() const noexcept { return databasePath_; }
 
 private:
     void adopt(ScheduleContext context);
 
+    std::filesystem::path databasePath_;
     std::unique_ptr<SQLiteScheduleRepository> repository_;
     ConflictChecker checker_;
     CatalogService catalog_;
