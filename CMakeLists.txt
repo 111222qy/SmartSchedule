@@ -49,6 +49,15 @@ target_link_libraries(ss_sqlite PUBLIC ss_domain sqlite3_vendor)
 target_include_directories(ss_sqlite PRIVATE "${PROJECT_BINARY_DIR}/generated")
 ss_warnings(ss_sqlite)
 
+# dbdump prints table sizes, the schema version and the current revision of a
+# database file, so reports can quote real numbers without external tooling.
+add_executable(dbdump tools/dbdump.cpp)
+target_link_libraries(dbdump PRIVATE sqlite3_vendor)
+ss_warnings(dbdump)
+if(MINGW)
+    target_link_options(dbdump PRIVATE -static -municode)
+endif()
+
 include(CTest)
 if(BUILD_TESTING)
     add_executable(baseline_tests tests/baseline/baseline_tests.cpp app/preview/view_data.cpp)
