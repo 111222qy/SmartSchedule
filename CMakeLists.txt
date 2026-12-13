@@ -101,6 +101,10 @@ if(BUILD_TESTING)
     ss_warnings(planning_tests)
     add_test(NAME planning_tests COMMAND planning_tests)
     set_tests_properties(planning_tests PROPERTIES TIMEOUT 45)
+
+    add_executable(agent_benchmark EXCLUDE_FROM_ALL tools/agent_benchmark.cpp)
+    target_link_libraries(agent_benchmark PRIVATE ss_application ss_sqlite)
+    ss_warnings(agent_benchmark)
 endif()
 
 if(SMARTSCHEDULE_BUILD_DESKTOP)

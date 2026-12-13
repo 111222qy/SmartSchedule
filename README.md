@@ -4,11 +4,29 @@
 
 ## C++ 桌面系统
 
+### 一键运行（Windows x64）
+
+双击 `SmartSchedule-0.2.0-setup.exe`，安装后从开始菜单打开 SmartSchedule。也可以完整解压 `SmartSchedule-0.2.0-win64.zip`，在含 `SmartScheduleApp.exe` 的目录打开 PowerShell 并运行：
+
+```powershell
+.\SmartScheduleApp.exe
+```
+
+在免安装版目录运行以下命令，可用单独的临时数据库查看示例并体验智能补排：
+
+```powershell
+& .\SmartScheduleApp.exe --seed-demo --database (Join-Path $env:TEMP ("SmartSchedule-demo-" + [guid]::NewGuid() + ".db"))
+```
+
+### 设计、构建与验证
+
 已确定采用 C++17、Win32 + Direct2D、SQLite 和本地智能排课智能体，支持一个学期内多班级排课，并保留已有安排进行智能补排。
 
 设计、数据库 SQL、模块接口和 UML 从 [设计文档入口](docs/README.md) 阅读。
 
 已集成 A 的资料管理、手动排课、共享冲突检测与 SQLite 仓储，以及 B 的本地约束搜索、评分与决策解释。桌面端通过后台任务接通“生成候选→预览→确认→保存”，支持取消、过期检查、事务回滚和重复确认幂等。实际验证见 [集成验收记录](docs/integration-verification.md)。
+
+搜索型智能体的 [NP-Hard 归约、性能实测与复现命令](docs/agent-complexity-and-benchmark.md) 单独记录。
 
 本机开发工具已准备在 E 盘；其他电脑先按 [环境说明](docs/cpp-environment.md) 准备工具。PowerShell 检查并一键构建（不改系统 PATH）：
 
